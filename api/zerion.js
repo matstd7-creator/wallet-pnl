@@ -17,7 +17,8 @@ export default async function handler(req, res) {
   const { path, ...query } = req.query || {};
   if (!PATH.test(String(path || ''))) return res.status(400).json({ error: 'Endpoint not allowed' });
   for (const [k, v] of Object.entries(query)) {
-    if (!/^[a-z_]+(\[[a-z_]+\])?$/.test(k) || String(v).length > 200 || !/^[\w.,:=-]*$/.test(String(v))) return res.status(400).json({ error: `Bad parameter ${k}` });
+    // Zerion's own next-page links carry long chain lists and base64 cursors, so allow those characters and lengths.
+    if (!/^[a-z_]+(\[[a-z_]+\])?$/.test(k) || String(v).length > 4000 || !/^[\w.,:=+\/%-]*$/.test(String(v))) return res.status(400).json({ error: `Bad parameter ${k}` });
   }
   const url = `https://api.zerion.io/v1/${path}?${new URLSearchParams(query)}`;
   try {
