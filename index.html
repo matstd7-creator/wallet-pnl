@@ -315,7 +315,27 @@ function zToHist(t){
   return{chain,id:a.hash,time_at:ts,project_id:dapp?chain+':'+dapp:null,cate_id:{send:'send',receive:'receive',approve:'approve'}[op]||null,is_scam:!!a.flags?.is_trash,sends,receives,
     tx:{name:op+(m?' '+m:''),from_addr:a.sent_from,status:a.status==='failed'?0:1,eth_gas_fee:mine?Math.abs(a.fee?.quantity?.float||0):0,usd_gas_fee:mine?Math.abs(a.fee?.value||0):0}};
 }
+const idb={open(){return new Promise((res,rej)=>{try{const q=indexedDB.open('wallet-pnl',1);q.onupgradeneeded=()=>q.result.createObjectStore('hist');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})},
+  async get(k){try{const db=await this.open();return await new Promise(r=>{const t=db.transaction('hist').objectStore('hist').get(k);t.onsuccess=()=>r(t.result||null);t.onerror=()=>r(null)})}catch(e){return null}},
+  async set(k,v){try{const db=await this.open();await new Promise(r=>{const t=db.transaction('hist','readwrite');t.objectStore('hist').put(v,k);t.oncomplete=r;t.onerror=r})}catch(e){}}};
 async function readHistoryZerion(pages){
+  // Saved history: only fetch transactions newer than what this browser already has.
+  if(!S.zNext&&!S.zCacheTried){S.zCacheTried=true;const c=await idb.get('z:'+S.addr);
+    if(c&&c.raw?.length){const known=new Set(c.raw.map(h=>h.chain+':'+h.id));let params={currency:'usd','page[size]':'100','filter[trash]':'no_filter'},fresh=[],n=0,hit=false;
+      while(n<pages){const j=await zr(`wallets/${S.addr}/transactions/`,params);n++;
+        for(const t of j?.data||[]){const h=zToHist(t);if(!h.chain||!h.id)continue;if(known.has(h.chain+':'+h.id)){hit=true;break}fresh.push(h);if(t.attributes?.application_metadata?.name&&t.relationships?.dapp?.data?.id){const pid=t.relationships.chain.data.id+':'+t.relationships.dapp.data.id;if(!S.projDict[pid])S.projDict[pid]={id:pid,name:t.attributes.application_metadata.name}}}
+        status(`Checking for new transactions… <b>${fresh.length}</b> new`);if(hit||!j?.links?.next)break;const u=new URL(j.links.next);params={};u.searchParams.forEach((v,k)=>{params[k]=v})}
+      if(hit||fresh.length===0){for(const [k,m] of Object.entries(c.meta||{}))if(!S.meta[k])S.meta[k]=m;else{for(const f of ['sym','pk','verified','core','native'])if(S.meta[k][f]==null)S.meta[k][f]=m[f]}
+        Object.assign(S.projDict,{...(c.proj||{}),...S.projDict});S.txPx.push(...(c.txPx||[]));for(const k of c.rcptCand||[])S.rcptCand.add(k);
+        S.raw=[...fresh,...c.raw];S.truncated=!!c.truncated;S.zNext=c.zNext||null;S.fromCache=fresh.length;saveZ();return}
+      S.raw=[];S.txPx=[];// cache too old to bridge the gap: read everything again
+    }}
+  await readHistoryZerionFull(pages);saveZ();
+}
+function saveZ(){const used=new Set();for(const h of S.raw)for(const x of [...(h.sends||[]),...(h.receives||[])])used.add(h.chain+':'+x.token_id);
+  const meta={};for(const k of used)if(S.meta[k]){const m=S.meta[k];meta[k]={sym:m.sym,pk:m.pk,verified:m.verified,core:m.core,native:m.native,price:m.price}}
+  idb.set('z:'+S.addr,{t:Date.now(),raw:S.raw,meta,proj:S.projDict,txPx:S.txPx,rcptCand:[...(S.rcptCand||[])],truncated:S.truncated,zNext:S.zNext})}
+async function readHistoryZerionFull(pages){
   let n=0,params=S.zNext||{currency:'usd','page[size]':'100','filter[trash]':'no_filter'};
   while(n<pages){const j=await zr(`wallets/${S.addr}/transactions/`,params);n++;
     for(const t of j?.data||[]){const h=zToHist(t);if(h.chain&&h.id)S.raw.push(h);if(t.attributes?.application_metadata?.name&&t.relationships?.dapp?.data?.id){const pid=t.relationships.chain.data.id+':'+t.relationships.dapp.data.id;if(!S.projDict[pid])S.projDict[pid]={id:pid,name:t.attributes.application_metadata.name}}}
@@ -332,7 +352,7 @@ async function load(addr){
   const id=lc(addr);S.addr=id;if(!S.sample){document.body.classList.add('empty');S.res=null}S.over=store.get('pnl-over-'+id,{});S.meta={};S.events=[];S.prices={};reqDone=0;
   try{
     if(!S.sample)await detectSource();
-    S.txPx=[];S.rcptCand=new Set();S.zNext=null;
+    S.txPx=[];S.rcptCand=new Set();S.zNext=null;S.zCacheTried=false;S.fromCache=null;
     const rb=!S.sample&&S.source==='rabby',zer=!S.sample&&S.source==='zerion';
     if(zer){await loadZerion(id)}else{
     status('Reading balances across every chain…');prog(.04);
@@ -415,7 +435,8 @@ async function finishLoad(){
   if(!S.sample)store.set('pnl-last',S.addr);
   S.src=null;S.proj=null;S.shown=60;render();
   const pn=S.posNote?` <b>Note:</b> ${esc(S.posNote)}`:'';
-  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}`,!!S.posNote);
+  const fc=S.fromCache!=null?` (${S.fromCache} new since your last visit; older ones from this browser's saved copy)`:'';
+  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions${fc} across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}`,!!S.posNote);
 }
 
 /* ---------- normalise DeBank history ---------- */
