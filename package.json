@@ -1,0 +1,8 @@
+{
+  "name": "wallet-pnl",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crypto wallet profit & loss tracker on DeBank data",
+  "engines": { "node": ">=18" }
+}
