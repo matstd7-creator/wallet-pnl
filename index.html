@@ -264,7 +264,10 @@ async function zr(path,params={},opt={}){
       clearTimeout(tm);
       const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
       if(r.status===401){const e=new Error('Password required');e.auth=true;throw e}
-      if(r.status===429||r.status===503||r.status===202){const w=Math.min(30,3*2**a);for(let s=w;s>0;s--){status(`Zerion is ${r.status===429?'limiting request speed':'preparing this wallet'}… continuing in <b>${s}s</b>`);await sleep(1000)}continue}
+      if(r.status===429){S.n429=(S.n429||0)+1;if(/limit|quota|daily/i.test(t)||S.n429>1){const e=new Error('Zerion\'s free daily request limit is used up. It resets tomorrow.');e.limit=true;throw e}
+        for(let s=2;s>0;s--){status(`Zerion asked us to slow down… continuing in <b>${s}s</b>`);await sleep(1000)}continue}
+      S.n429=0;
+      if(r.status===503||r.status===202){for(let s=Math.min(15,3*2**a);s>0;s--){status(`Zerion is preparing this wallet… continuing in <b>${s}s</b>`);await sleep(1000)}continue}
       if(!r.ok)throw new Error((j&&(j.error||j.errors?.[0]?.detail||j.errors?.[0]?.title))||('HTTP '+r.status));
       reqDone++;return j}
     throw new Error('Zerion didn\'t answer in time. Try again in a minute');
@@ -282,6 +285,7 @@ async function loadZerion(id){
   catch(err){if(err.auth)throw err;
     let c=null;try{c=JSON.parse(localStorage.getItem('pnl-pos-'+id)||'null')}catch(e){}
     if(c?.pos){pos=c.pos;S.posNote=`Zerion's DeFi-position service didn't answer, so DeFi positions are from your last load (${new Date(c.t).toLocaleString()}).`}
+    else if(err.limit)throw err;
     else{status('Zerion\'s DeFi-position service isn\'t answering; loading wallet balances only…');pos=await zr(`wallets/${id}/positions/`,{currency:'usd','filter[trash]':'only_non_trash'});S.posNote='Zerion\'s DeFi-position service didn\'t answer, so open DeFi positions are missing from this result. Try again in a few minutes.'}}
   S.tokens=[];S.rcpt=new Set();const P={},cv={};let total=0;
   for(const d of pos?.data||[]){const a=d.attributes||{};if(a.flags&&a.flags.displayable===false)continue;
@@ -322,7 +326,7 @@ async function readHistoryZerion(pages){
   // Saved history: only fetch transactions newer than what this browser already has.
   if(!S.zNext&&!S.zCacheTried){S.zCacheTried=true;const c=await idb.get('z:'+S.addr);
     if(c&&c.raw?.length){const known=new Set(c.raw.map(h=>h.chain+':'+h.id));let params={currency:'usd','page[size]':'100','filter[trash]':'no_filter'},fresh=[],n=0,hit=false;
-      while(n<pages){const j=await zr(`wallets/${S.addr}/transactions/`,params);n++;
+      while(n<pages){let j;try{j=await zr(`wallets/${S.addr}/transactions/`,params)}catch(err){if(!err.limit)throw err;S.limitNote=`Zerion's free daily limit is used up, so this uses your saved copy from ${new Date(c.t).toLocaleString()}; newer transactions will show tomorrow.`;hit=true;break}n++;
         for(const t of j?.data||[]){const h=zToHist(t);if(!h.chain||!h.id)continue;if(known.has(h.chain+':'+h.id)){hit=true;break}fresh.push(h);if(t.attributes?.application_metadata?.name&&t.relationships?.dapp?.data?.id){const pid=t.relationships.chain.data.id+':'+t.relationships.dapp.data.id;if(!S.projDict[pid])S.projDict[pid]={id:pid,name:t.attributes.application_metadata.name}}}
         status(`Checking for new transactions… <b>${fresh.length}</b> new`);if(hit||!j?.links?.next)break;const u=new URL(j.links.next);params={};u.searchParams.forEach((v,k)=>{params[k]=v})}
       if(hit||fresh.length===0){for(const [k,m] of Object.entries(c.meta||{}))if(!S.meta[k])S.meta[k]=m;else{for(const f of ['sym','pk','verified','core','native'])if(S.meta[k][f]==null)S.meta[k][f]=m[f]}
@@ -330,7 +334,10 @@ async function readHistoryZerion(pages){
         S.raw=[...fresh,...c.raw];S.truncated=!!c.truncated;S.zNext=c.zNext||null;S.fromCache=fresh.length;saveZ();return}
       S.raw=[];S.txPx=[];// cache too old to bridge the gap: read everything again
     }}
-  await readHistoryZerionFull(pages);saveZ();
+  try{await readHistoryZerionFull(pages);saveZ()}
+  catch(err){if(!err.limit)throw err;const c=await idb.get('z:'+S.addr);
+    if(c?.raw?.length){S.raw=c.raw;S.txPx=c.txPx||[];for(const [k,m] of Object.entries(c.meta||{}))if(!S.meta[k])S.meta[k]=m;Object.assign(S.projDict,c.proj||{});for(const k of c.rcptCand||[])S.rcptCand.add(k);S.truncated=!!c.truncated;S.limitNote=`Zerion's free daily limit is used up, so this uses your saved copy from ${new Date(c.t).toLocaleString()}. New transactions will show tomorrow.`}
+    else throw err}
 }
 function saveZ(){const used=new Set();for(const h of S.raw)for(const x of [...(h.sends||[]),...(h.receives||[])])used.add(h.chain+':'+x.token_id);
   const meta={};for(const k of used)if(S.meta[k]){const m=S.meta[k];meta[k]={sym:m.sym,pk:m.pk,verified:m.verified,core:m.core,native:m.native,price:m.price}}
@@ -352,7 +359,7 @@ async function load(addr){
   const id=lc(addr);S.addr=id;if(!S.sample){document.body.classList.add('empty');S.res=null}S.over=store.get('pnl-over-'+id,{});S.meta={};S.events=[];S.prices={};reqDone=0;
   try{
     if(!S.sample)await detectSource();
-    S.txPx=[];S.rcptCand=new Set();S.zNext=null;S.zCacheTried=false;S.fromCache=null;
+    S.txPx=[];S.rcptCand=new Set();S.zNext=null;S.zCacheTried=false;S.fromCache=null;S.limitNote='';S.n429=0;
     const rb=!S.sample&&S.source==='rabby',zer=!S.sample&&S.source==='zerion';
     if(zer){await loadZerion(id)}else{
     status('Reading balances across every chain…');prog(.04);
@@ -383,7 +390,7 @@ async function load(addr){
     prog(null);document.body.classList.add('empty');
     if(err.auth){$('#passRow').style.display='flex';$('#pass').focus();status(S.pass?'That password didn\'t work. Try again.':'This site is password-protected. Enter the site password, then click Unlock.',true);return}
     const off=err instanceof TypeError;
-    status(off?'Couldn\'t reach the data service. Check your connection and try again.':`Couldn't load that wallet: ${esc(err.message)}.`,true);
+    status(err.limit?'Zerion\'s free daily request limit is used up, and this browser has no saved copy of this wallet yet. Please try again tomorrow.':off?'Couldn\'t reach the data service. Check your connection and try again.':`Couldn't load that wallet: ${esc(err.message)}.`,true);
   }
 }
 function takePage(j,chain){const L=j?.history_list||[];Object.assign(S.projDict,j?.project_dict||{});
@@ -434,9 +441,9 @@ async function finishLoad(){
   await loadPrices();applyTxPrices();buildFill();prog(null);
   if(!S.sample)store.set('pnl-last',S.addr);
   S.src=null;S.proj=null;S.shown=60;render();
-  const pn=S.posNote?` <b>Note:</b> ${esc(S.posNote)}`:'';
+  const pn=(S.posNote||S.limitNote)?` <b>Note:</b> ${esc([S.limitNote,S.posNote].filter(Boolean).join(' '))}`:'';
   const fc=S.fromCache!=null?` (${S.fromCache} new since your last visit; older ones from this browser's saved copy)`:'';
-  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions${fc} across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}`,!!S.posNote);
+  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions${fc} across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}`,!!(S.posNote||S.limitNote));
 }
 
 /* ---------- normalise DeBank history ---------- */
