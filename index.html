@@ -55,7 +55,7 @@ body.empty .res{display:none!important}
     <button type="submit" class="pri">Analyze</button>
     <button type="button" id="connect">Connect wallet</button>
   </form>
-  <div class="opts1"><label>History to read <select id="depth"><option value="25">Quick: last ~500</option><option value="100">Last ~2,000</option><option value="500" selected>Full history (up to 10,000)</option></select></label><span id="chainsSeen"></span></div>
+  <div class="opts1"><label>Data <select id="srcSel"><option value="">Automatic</option><option value="zerion">Zerion (fast, uses credits)</option><option value="chain">Read the blockchains directly (free, slower)</option></select></label><label>History to read <select id="depth"><option value="25">Quick: last ~500</option><option value="100">Last ~2,000</option><option value="500" selected>Full history (up to 10,000)</option></select></label><span id="chainsSeen"></span></div>
   <div id="passRow"><input id="pass" type="password" placeholder="Site password" aria-label="Site password" autocomplete="current-password"><button type="button" id="passGo">Unlock</button></div>
   <p id="status" class="status" role="status"></p><div class="prog" id="prog"><i></i></div>
 </div></header>
@@ -199,8 +199,10 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const lc=s=>String(s||'').toLowerCase();
 const DAY=86400,today=()=>Math.floor(Date.now()/1000/DAY);
 const API='/api/debank';
-const LLAMA={ethereum:'ethereum',arbitrum:'arbitrum',optimism:'optimism',polygon:'polygon','zksync-era':'era',scroll:'scroll','binance-smart-chain':'bsc',avalanche:'avax',fantom:'fantom',mantle:'mantle',unichain:'unichain',berachain:'berachain',abstract:'abstract',soneium:'soneium',world:'wc',hyperevm:'hyperliquid',katana:'katana',plasma:'plasma',monad:'monad',ape:'apechain',okbchain:'xlayer',eth:'ethereum',arb:'arbitrum',op:'optimism',base:'base',matic:'polygon',era:'era',scrl:'scroll',linea:'linea',cro:'cronos',bsc:'bsc',avax:'avax',ftm:'fantom',xdai:'xdai',mnt:'mantle',blast:'blast',zora:'zora',mode:'mode',sonic:'sonic',ink:'ink',uni:'unichain',celo:'celo',manta:'manta',taiko:'taiko',metis:'metis',mobm:'moonbeam',movr:'moonriver',core:'core',aurora:'aurora',boba:'boba',kava:'kava',sei:'sei',bera:'berachain',abs:'abstract',pze:'polygon_zkevm',nova:'arbitrum_nova',fraxtal:'fraxtal',wc:'wc',sophon:'sophon',lens:'lens',hyper:'hyperliquid',ron:'ronin',gravity:'gravity',flr:'flare',rsk:'rsk',btr:'bitlayer',bob:'bob',cyber:'cyber',karak:'karak',kcc:'kcc',okt:'okexchain',cfx:'conflux',fuse:'fuse'};
-const NATIVE_CG={ETH:'ethereum',POL:'polygon-ecosystem-token',MATIC:'matic-network',CRO:'crypto-com-chain',BNB:'binancecoin',AVAX:'avalanche-2',FTM:'fantom',S:'sonic-3',XDAI:'xdai',MNT:'mantle',CELO:'celo',METIS:'metis-token',GLMR:'moonbeam',CORE:'coredaoorg',KAVA:'kava',SEI:'sei-network',BERA:'berachain-bera',RON:'ronin',HYPE:'hyperliquid',FLR:'flare-networks',RBTC:'rootstock',BTC:'bitcoin',CFX:'conflux-token',OKT:'oec-token'};
+const LLAMA={gnosis:'xdai',zora:'zora',ink:'ink',mode:'mode',celo:'celo',lisk:'lisk',zetachain:'zetachain',blast:'blast',sonic:'sonic',taiko:'taiko',worldchain:'wc',cronos:'cronos',ethereum:'ethereum',arbitrum:'arbitrum',optimism:'optimism',polygon:'polygon','zksync-era':'era',scroll:'scroll','binance-smart-chain':'bsc',avalanche:'avax',fantom:'fantom',mantle:'mantle',unichain:'unichain',berachain:'berachain',abstract:'abstract',soneium:'soneium',world:'wc',hyperevm:'hyperliquid',katana:'katana',plasma:'plasma',monad:'monad',ape:'apechain',okbchain:'xlayer',eth:'ethereum',arb:'arbitrum',op:'optimism',base:'base',matic:'polygon',era:'era',scrl:'scroll',linea:'linea',cro:'cronos',bsc:'bsc',avax:'avax',ftm:'fantom',xdai:'xdai',mnt:'mantle',blast:'blast',zora:'zora',mode:'mode',sonic:'sonic',ink:'ink',uni:'unichain',celo:'celo',manta:'manta',taiko:'taiko',metis:'metis',mobm:'moonbeam',movr:'moonriver',core:'core',aurora:'aurora',boba:'boba',kava:'kava',sei:'sei',bera:'berachain',abs:'abstract',pze:'polygon_zkevm',nova:'arbitrum_nova',fraxtal:'fraxtal',wc:'wc',sophon:'sophon',lens:'lens',hyper:'hyperliquid',ron:'ronin',gravity:'gravity',flr:'flare',rsk:'rsk',btr:'bitlayer',bob:'bob',cyber:'cyber',karak:'karak',kcc:'kcc',okt:'okexchain',cfx:'conflux',fuse:'fuse'};
+const CHAINS_D={ethereum:['Ethereum','ETH','eth.blockscout.com'],base:['Base','ETH','base.blockscout.com'],optimism:['Optimism','ETH','optimism.blockscout.com'],arbitrum:['Arbitrum','ETH','arbitrum.blockscout.com'],polygon:['Polygon','POL','polygon.blockscout.com'],'zksync-era':['ZKsync Era','ETH','zksync.blockscout.com'],scroll:['Scroll','ETH','scroll.blockscout.com'],ink:['Ink','ETH','explorer.inkonchain.com'],unichain:['Unichain','ETH','unichain.blockscout.com'],soneium:['Soneium','ETH','soneium.blockscout.com'],celo:['Celo','CELO','celo.blockscout.com'],lisk:['Lisk','ETH','blockscout.lisk.com'],zetachain:['ZetaChain','ZETA','zetachain.blockscout.com'],worldchain:['World Chain','ETH','worldchain-mainnet.explorer.alchemy.com'],cronos:['Cronos','CRO','cronos.blockscout.com']};
+const NO_DIRECT='Linea, BNB Chain, Avalanche, Blast, Mode, Zora, Mantle, Berachain, Sonic, Abstract';
+const NATIVE_CG={ZETA:'zetachain',ETH:'ethereum',POL:'polygon-ecosystem-token',MATIC:'matic-network',CRO:'crypto-com-chain',BNB:'binancecoin',AVAX:'avalanche-2',FTM:'fantom',S:'sonic-3',XDAI:'xdai',MNT:'mantle',CELO:'celo',METIS:'metis-token',GLMR:'moonbeam',CORE:'coredaoorg',KAVA:'kava',SEI:'sei-network',BERA:'berachain-bera',RON:'ronin',HYPE:'hyperliquid',FLR:'flare-networks',RBTC:'rootstock',BTC:'bitcoin',CFX:'conflux-token',OKT:'oec-token'};
 const TYPES={swap:'Trade',spend:'Sell / spend',deposit:'DeFi deposit',withdraw:'DeFi withdraw',yield:'DeFi reward',borrow:'Borrow',repay:'Repay',airdrop:'Airdrop',other:'Other income',xin:'Transfer in',xout:'Transfer out',bridge:'Bridge',fee:'Fee only'};
 const TCOL={swap:'--c-trading',spend:'--c-trading',deposit:'--c-yield',withdraw:'--c-yield',yield:'--c-yield',borrow:'--c-other',repay:'--c-other',airdrop:'--c-airdrop',other:'--c-other',xin:'--mut',xout:'--mut',bridge:'--mut',fee:'--c-fees'};
 const SRC={trading:['Trading','sold vs what you paid'],appreciation:['Price change','held tokens vs what you paid'],airdrop:['Airdrops','ZKsync, Scroll and the like'],yield:['DeFi yield','APY: extra tokens earned'],defiprice:['DeFi price change','deposits’ value vs what you paid'],defi:['DeFi (net)','yield + price change on deposits'],spent:['Spent / lost','paid into apps, never came back'],other:['Other income','gifts, misc.'],fees:['Fees','gas & bridges'],unexplained:['Unexplained','gaps in history']};
@@ -231,7 +233,7 @@ const pname=p=>S.projDict[p]?.name||p||'';
 const RABBY='https://api.rabby.io/v1/';
 let qTail=Promise.resolve(),reqDone=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function queued(fn){const run=qTail.then(fn,fn);qTail=run.catch(()=>{}).then(()=>sleep(S.source==='rabby'?450:S.source==='zerion'?650:0));return run}
+function queued(fn){const run=qTail.then(fn,fn);qTail=run.catch(()=>{}).then(()=>sleep(S.source==='rabby'?450:S.source==='zerion'?650:S.source==='chain'?120:0));return run}
 async function rabby(path,params={}){
   return queued(async()=>{
     for(let a=0;a<8;a++){
@@ -253,6 +255,7 @@ async function db(path,params={}){
 async function probe(u){try{const r=await fetch(u,{headers:S.pass?{'x-app-key':S.pass}:{}});if(r.status===401){S.needPass=true;return true}if(r.status===429)return true;return r.ok&&/json/.test(r.headers.get('content-type')||'')}catch(e){return false}}
 async function detectSource(){
   if(S.source)return;
+  if($('#srcSel')?.value){S.source=$('#srcSel').value;return}
   S.source=await probe('/api/zerion?path=chains/')?'zerion':await probe(API+'?path=chain/list')?'debank':'rabby';
 }
 /* ---------- Zerion adapter: turns Zerion data into the same shapes the engine uses ---------- */
@@ -322,6 +325,68 @@ function zToHist(t){
 const idb={open(){return new Promise((res,rej)=>{try{const q=indexedDB.open('wallet-pnl',1);q.onupgradeneeded=()=>q.result.createObjectStore('hist');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})},
   async get(k){try{const db=await this.open();return await new Promise(r=>{const t=db.transaction('hist').objectStore('hist').get(k);t.onsuccess=()=>r(t.result||null);t.onerror=()=>r(null)})}catch(e){return null}},
   async set(k,v){try{const db=await this.open();await new Promise(r=>{const t=db.transaction('hist','readwrite');t.objectStore('hist').put(v,k);t.oncomplete=r;t.onerror=r})}catch(e){}}};
+/* ---------- Direct mode: read public block explorers through /api/chain (no credits) ---------- */
+S.route=S.route||{};
+async function chRaw(chain,sub,params={},tries=4){
+  // Try the explorer straight from this browser first; some explorers only allow that, others only allow the server route.
+  if(S.route[chain]!=='proxy'){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);const q=new URLSearchParams(params).toString();
+      const r=await fetch(`https://${CHAINS_D[chain][2]}/api/v2/addresses/${S.addr}${sub}${q?'?'+q:''}`,{signal:ac.signal});clearTimeout(tm);
+      if(r.ok){const j=await r.json();S.route[chain]='direct';reqDone++;return j}
+      if(r.status===429){await sleep(1500);return chRaw(chain,sub,params,tries)}
+      if(r.status!==403&&r.status!==406)throw new Error('HTTP '+r.status)}catch(e){if(S.route[chain]==='direct'&&!(e instanceof TypeError))throw e}
+    S.route[chain]='proxy'}
+  for(let a=0;a<tries;a++){let r;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);
+    try{r=await fetch('/api/chain?'+new URLSearchParams({chain,addr:S.addr,sub,...params}),{signal:ac.signal})}catch(e){clearTimeout(tm);if(a<tries-1){await sleep(1000);continue}throw new TypeError('network')}
+    clearTimeout(tm);if(r.status===429||r.status===502||r.status===503){await sleep(1200*(a+1));continue}
+    const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}if(r.ok&&!j)throw new Error('not an explorer API');if(!r.ok)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));reqDone++;return j}
+  throw new Error('explorer busy');
+}
+async function pool(items,n,fn){const q=[...items];await Promise.all(Array.from({length:n},async()=>{while(q.length){const x=q.shift();await fn(x)}}))}
+const hh2=x=>lc(x&&typeof x==='object'?x.hash:x);
+async function loadDirect(id){
+  S.chains={};for(const [c,[n,sy]] of Object.entries(CHAINS_D))S.chains[c]={id:c,name:n,native_token_id:'native',sym:sy};
+  S.addrName={};S.skipped=[];S.route={};const active=[];let done=0;const list=Object.keys(CHAINS_D);
+  status('Checking which chains this wallet used…');prog(.05);
+  await pool(list,6,async c=>{try{const j=await chRaw(c,'/counters',{},2);if(+(j.transactions_count||0)+ +(j.token_transfers_count||0)>0)active.push(c)}catch(e){S.skipped.push(CHAINS_D[c][0])}done++;prog(.05+.1*done/list.length)});
+  S.activeChains=active;S.tokens=[];S.protos=[];const cv={};let total=0;done=0;
+  await pool(active,4,async c=>{const [n,sy]=CHAINS_D[c];status(`Reading balances on <b>${esc(n)}</b>…`);
+    try{const info=await chRaw(c,'');const bal=Number(info?.coin_balance||0)/1e18,pxN=+(info?.exchange_rate||0);
+      addMeta(c,'native',{symbol:sy,price:pxN,is_verified:true,is_core:true});
+      if(bal>0)S.tokens.push({chain:c,id:'native',symbol:sy,price:pxN,amount:bal,is_wallet:true,is_core:true,is_verified:true});
+      const tb=await chRaw(c,'/token-balances').catch(()=>[]);
+      for(const x of Array.isArray(tb)?tb:[]){const tk=x.token||{};if(tk.type&&tk.type!=='ERC-20')continue;const ta=lc(tk.address_hash||tk.address);if(!ta)continue;
+        const dec=Number(tk.decimals??18),amt=Number(x.value||0)/10**dec,pr=+(tk.exchange_rate||0);if(!amt||!isFinite(amt))continue;
+        addMeta(c,ta,{symbol:tk.symbol,price:pr,is_verified:pr>0||tk.reputation==='ok',is_core:pr>0});
+        S.tokens.push({chain:c,id:ta,symbol:tk.symbol,price:pr,amount:amt,is_wallet:true,is_core:pr>0,is_verified:pr>0})}
+    }catch(e){S.skipped.push(n)}
+    done++;prog(.15+.1*done/Math.max(1,active.length))});
+  // prices for held tokens the explorer didn't price come from DefiLlama later
+  S.direct=true;
+}
+async function readHistoryDirect(pages){
+  const me=S.addr,per=Math.max(4,Math.min(40,Math.ceil(pages*20/50/Math.max(1,S.activeChains.length))));let i=0;
+  await pool(S.activeChains,3,async c=>{const [n,sy]=CHAINS_D[c],map=new Map();
+    const get=(hash,ts)=>{if(!map.has(hash))map.set(hash,{chain:c,id:hash,time_at:ts,project_id:null,cate_id:null,is_scam:false,sends:[],receives:[],tx:{name:'',from_addr:'',status:1,eth_gas_fee:0,usd_gas_fee:0}});return map.get(hash)};
+    const pages_=async(sub,base,max)=>{let params={...base},out=[];for(let k=0;k<max;k++){let j;try{j=await chRaw(c,sub,params)}catch(e){break}out.push(...(j?.items||[]));status(`Reading <b>${esc(n)}</b> history… <b>${S.raw.length+out.length+map.size}</b> records`);if(!j?.next_page_params)break;params={...base};for(const [kk,v] of Object.entries(j.next_page_params))if(v!=null)params[kk]=String(v)}return out};
+    const txs=await pages_('/transactions',{},per),tts=await pages_('/token-transfers',{type:'ERC-20'},per),its=await pages_('/internal-transactions',{},Math.ceil(per/2));
+    for(const t of txs){const h=get(t.hash,Math.floor(Date.parse(t.timestamp)/1000)),from=hh2(t.from),to=hh2(t.to);
+      h.tx.name=t.method||(t.decoded_input?.method_call||'').split('(')[0]||'';h.tx.from_addr=from;const ok=!t.status||t.status==='ok';h.tx.status=ok?1:0;
+      if(t.to?.name&&t.to?.is_contract)S.addrName[c+':'+to]=t.to.name;
+      if(from===me)h.tx.eth_gas_fee=Number(t.fee?.value||0)/1e18;
+      const v=Number(t.value||0)/1e18;if(ok&&v>0){if(from===me&&to!==me)h.sends.push({amount:v,token_id:'native',to_addr:to});else if(to===me&&from!==me)h.receives.push({amount:v,token_id:'native',from_addr:from})}}
+    for(const t of its){const hash=t.transaction_hash||t.tx_hash;if(!hash||t.success===false)continue;const v=Number(t.value||0)/1e18;if(!v)continue;const h=get(hash,Math.floor(Date.parse(t.timestamp)/1000)),from=hh2(t.from),to=hh2(t.to);
+      if(to===me&&from!==me)h.receives.push({amount:v,token_id:'native',from_addr:from});else if(from===me&&to!==me)h.sends.push({amount:v,token_id:'native',to_addr:to})}
+    for(const t of tts){const hash=t.transaction_hash||t.tx_hash,tk=t.token||{},ta=lc(tk.address_hash||tk.address);if(!hash||!ta)continue;
+      const dec=Number(t.total?.decimals??tk.decimals??18),q=Number(t.total?.value||0)/10**dec;if(!q||!isFinite(q))continue;
+      const h=get(hash,Math.floor(Date.parse(t.timestamp)/1000)),from=hh2(t.from),to=hh2(t.to),pr=+(tk.exchange_rate||0);
+      addMeta(c,ta,{symbol:tk.symbol,is_verified:pr>0||tk.reputation==='ok',is_core:pr>0,...(pr>0?{price:pr}:{})});
+      if(tk.reputation==='scam'||tk.reputation==='spam')S.meta[c+':'+ta].scam=true;
+      if(!h.tx.name&&t.method)h.tx.name=t.method;
+      if(from===me&&to!==me)h.sends.push({amount:q,token_id:ta,to_addr:to});else if(to===me&&from!==me)h.receives.push({amount:q,token_id:ta,from_addr:from})}
+    for(const h of map.values()){if(h.sends.length+h.receives.length&&[...h.sends,...h.receives].every(x=>S.meta[c+':'+x.token_id]?.scam))h.is_scam=true;S.raw.push(h)}
+    i++;prog(.25+.5*i/Math.max(1,S.activeChains.length))});
+  S.truncated=false;
+}
 async function readHistoryZerion(pages){
   // Saved history: only fetch transactions newer than what this browser already has.
   if(!S.zNext&&!S.zCacheTried){S.zCacheTried=true;const c=await idb.get('z:'+S.addr);
@@ -359,9 +424,10 @@ async function load(addr){
   const id=lc(addr);S.addr=id;if(!S.sample){document.body.classList.add('empty');S.res=null}S.over=store.get('pnl-over-'+id,{});S.meta={};S.events=[];S.prices={};reqDone=0;
   try{
     if(!S.sample)await detectSource();
-    S.txPx=[];S.rcptCand=new Set();S.zNext=null;S.zCacheTried=false;S.fromCache=null;S.limitNote='';S.n429=0;
+    S.txPx=[];S.rcptCand=new Set();S.zNext=null;S.zCacheTried=false;S.fromCache=null;S.limitNote='';S.n429=0;S.direct=false;
     const rb=!S.sample&&S.source==='rabby',zer=!S.sample&&S.source==='zerion';
-    if(zer){await loadZerion(id)}else{
+    const dir=!S.sample&&S.source==='chain';
+    if(dir){await loadDirect(id)}else if(zer){await loadZerion(id)}else{
     status('Reading balances across every chain…');prog(.04);
     const chains=await db('chain/list').catch(()=>[]);S.chains={};for(const c of chains||[])S.chains[c.id]=c;
     const total=await db('user/total_balance',{id});
@@ -390,13 +456,14 @@ async function load(addr){
     prog(null);document.body.classList.add('empty');
     if(err.auth){$('#passRow').style.display='flex';$('#pass').focus();status(S.pass?'That password didn\'t work. Try again.':'This site is password-protected. Enter the site password, then click Unlock.',true);return}
     const off=err instanceof TypeError;
-    status(err.limit?'Zerion\'s free daily request limit is used up, and this browser has no saved copy of this wallet yet. Please try again tomorrow.':off?'Couldn\'t reach the data service. Check your connection and try again.':`Couldn't load that wallet: ${esc(err.message)}.`,true);
+    status(err.limit?'Zerion\'s free daily credits are used up. Want this computer to take over? It will read every chain\'s public blockchain records itself and do the same calculations (free, takes a few minutes). <button class="pri" id="goDirect" style="min-height:36px;margin-left:6px">Yes, read the blockchains directly</button>':off?'Couldn\'t reach the data service. Check your connection and try again.':`Couldn't load that wallet: ${esc(err.message)}.`,true);
   }
 }
 function takePage(j,chain){const L=j?.history_list||[];Object.assign(S.projDict,j?.project_dict||{});
   for(const [tid,t] of Object.entries(j?.token_dict||{}))addMeta(t.chain||chain,tid,t);
   for(const h of L){if(!h.chain)h.chain=chain;S.raw.push(h)}return L}
 async function readHistory(pages){
+  if(!S.sample&&S.source==='chain')return readHistoryDirect(pages);
   if(!S.sample&&S.source==='zerion')return readHistoryZerion(Math.max(1,Math.ceil(pages/5)));
   if(!S.sample&&S.source==='rabby'){
     const cs=S.scan||[];const per=Math.max(2,Math.ceil(pages/Math.max(1,cs.length)));let anyFull=false,i=0;
@@ -435,15 +502,18 @@ async function loadPrices(){
       for(const [k,v] of Object.entries(j.coins||{})){const m=S.prices[lc(k)]||(S.prices[lc(k)]={});for(const p of v.prices||[])m[Math.floor(p.timestamp/DAY)]=p.price}}}
 }
 async function finishLoad(){
+  if(S.direct&&!S.sample){const cv={};S.total=0;for(const t of S.tokens){const v=t.amount*(t.price||S.meta[t.chain+':'+t.id]?.price||0);S.total+=v;cv[t.chain]=(cv[t.chain]||0)+v}S.chainVals=Object.entries(cv).filter(([,v])=>v>0.5).map(([c,v])=>({id:c,name:cname(c),usd_value:v})).sort((a,b)=>b.usd_value-a.usd_value)}
   if(S.source==='zerion'&&!S.sample)markReceipts();
   normalize();
   if(!S.events.length&&!S.total){prog(null);document.body.classList.add('empty');status('No activity or balances found for this address.',true);return}
   await loadPrices();applyTxPrices();buildFill();prog(null);
   if(!S.sample)store.set('pnl-last',S.addr);
   S.src=null;S.proj=null;S.shown=60;render();
-  const pn=(S.posNote||S.limitNote)?` <b>Note:</b> ${esc([S.limitNote,S.posNote].filter(Boolean).join(' '))}`:'';
+  if(S.limitNote&&!S.sample)S.limitNote+=' <button class="linkbtn" id="goDirect">Read the blockchains directly instead</button>';
+  const pn=(S.posNote||S.limitNote)?` <b>Note:</b> ${[S.limitNote,esc(S.posNote||'')].filter(Boolean).join(' ')}`:'';
+  const dm=S.direct&&!S.sample?` Read directly from ${S.activeChains.length} chain explorers, no credits used.${S.skipped?.length?` Couldn't reach: ${esc([...new Set(S.skipped)].slice(0,8).join(', '))}.`:''} Not readable this way (their explorers need a key or block automated reads): ${NO_DIRECT}. Open DeFi positions aren't reported by explorers; deposits are tracked through your receipt tokens.`:'';
   const fc=S.fromCache!=null?` (${S.fromCache} new since your last visit; older ones from this browser's saved copy)`:'';
-  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions${fc} across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}`,!!(S.posNote||S.limitNote));
+  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions${fc} across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}${dm}`,!!(S.posNote||S.limitNote));
 }
 
 /* ---------- normalise DeBank history ---------- */
@@ -486,7 +556,7 @@ function detectContracts(ev,me){
   for(const e of ev){if(!e.proj)continue;for(const m of e.moves)if(S.meta[m.k].rcpt&&!rOwner.has(m.k))rOwner.set(m.k,e.proj)}
   for(const e of ev){if(!e.mine)continue;const rc=e.moves.find(m=>S.meta[m.k].rcpt);if(!rc)continue;
     let pid=e.proj||rOwner.get(rc.k);
-    if(!pid){pid='r:'+rc.k;rOwner.set(rc.k,pid);if(!S.projDict[pid])S.projDict[pid]={id:pid,name:`${sym(rc.k)} position`,why:'receipt',hint:sym(rc.k)}}
+    if(!pid){pid='r:'+rc.k;rOwner.set(rc.k,pid);const cn=e.moves.map(m=>S.addrName?.[e.chain+':'+m.a]).find(Boolean);if(!S.projDict[pid])S.projDict[pid]={id:pid,name:cn?`${cn} (${sym(rc.k)})`:`${sym(rc.k)} position`,why:'receipt',hint:sym(rc.k)}}
     if(!e.proj)e.proj=pid;
     for(const m of e.moves)if(m.a&&!ZERO.test(m.a)&&m.a!==me&&!S.meta[m.k].rcpt)addrPid.set(e.chain+':'+m.a,pid)}
   // loans and repayments sent to / pulled from the same contracts join the same position
@@ -501,7 +571,7 @@ function detectContracts(ev,me){
   for(const k of sentTo)if(pulled.has(k)&&!PA.has(k))PA.set(k,'');
   for(const e of ev){if(e.proj||!e.mine)continue;
     for(const m of e.moves){if(!m.a)continue;const k=e.chain+':'+m.a;if(!PA.has(k))continue;const pid='c:'+k;e.proj=pid;
-      if(!S.projDict[pid]){const hint=PA.get(k);S.projDict[pid]={id:pid,name:hint?`${hint} market`:`Contract ${m.a.slice(0,6)}…${m.a.slice(-4)}`,why:hint?'receipt':'roundtrip',hint}}break}}
+      if(!S.projDict[pid]){const hint=PA.get(k),nm=S.addrName?.[k];S.projDict[pid]={id:pid,name:nm||(hint?`${hint} market`:`Contract ${m.a.slice(0,6)}…${m.a.slice(-4)}`),why:hint?'receipt':'roundtrip',hint}}break}}
 }
 function wmoves(e){return e.moves.filter(m=>!S.meta[m.k].rcpt)}
 function classify(e,posSet){
@@ -556,7 +626,7 @@ function consume(R,r,k,q,proceeds,kind){
   let left=q;
   for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left),uq=l.uq!=null?l.uq*take/l.q:null;if(uq!=null)l.uq-=uq;l.q-=take;left-=take;
     const pr=proceeds*take/q,basis=take*l.unit,g=pr-basis;
-    if(uq!=null&&!(l.src==='air'&&l.free)){const pU=ethPx(r.day),y=pr-uq*pU,pp=uq*pU-basis;R.b.yield+=y;R.b.defiprice+=pp;r.realized+=g;r.src.yield=(r.src.yield||0)+y;r.src.defiprice=(r.src.defiprice||0)+pp;r.parts.push({k,q:take,basis,pr,g,s:'lst',from:l.r,kind,y,pp});continue}
+    if(uq!=null&&!(l.src==='air'&&l.free)){const pU=(l.uk?hist(l.uk,r.day):0)||ethPx(r.day),y=pr-uq*pU,pp=uq*pU-basis;R.b.yield+=y;R.b.defiprice+=pp;r.realized+=g;r.src.yield=(r.src.yield||0)+y;r.src.defiprice=(r.src.defiprice||0)+pp;r.parts.push({k,q:take,basis,pr,g,s:'lst',from:l.r,kind,y,pp});continue}
     const s=l.src==='air'&&l.free?'airdrop':kind==='sell'||kind==='gas'?'trading':'appreciation';
     R.b[s]+=g;r.realized+=g;r.src[s]=(r.src[s]||0)+g;r.parts.push({k,q:take,basis,pr,g,s,from:l.r,kind});
     if(s==='appreciation'&&Math.abs(g)>=0.5)R.notes.appreciation.push([g,`${qty(take)} ${sym(k)} ${kind==='move'?'sent away':'used'} on ${fdate(r.e.ts)}: bought at ${pxs(basis/take)}, worth ${pxs(pr/take)} then`])}
@@ -566,27 +636,28 @@ const normSym=k=>lc(sym(k)).replace(/[^a-z0-9]/g,'');
 const isEthLike=k=>/^w?eth$/.test(normSym(k));
 const isLST=k=>{const s=normSym(k);return s.endsWith('eth')&&!/^w?eth$/.test(s)&&s.length<=9&&!S.meta[k]?.rcpt};
 const ethPx=d=>{const pk=S.sample?'demo:eth':'coingecko:ethereum';const nat=Object.values(S.meta).find(m=>m.native&&/^eth$/i.test(m.sym||'')&&m.price);return (d==null?(nat?.price||px(pk,today())):px(pk,d))||Object.values(S.meta).find(m=>m.native&&/^eth$/i.test(m.sym||'')&&m.price)?.price||0};
-function moveInto(R,r,pcs,ik,iq,day,outEth){
+function moveInto(R,r,pcs,ik,iq,day,outEth,ok){
   // Moves cost basis from what you gave into what you got. Liquid-staking tokens remember how much ETH went in,
   // so their growth in ETH terms counts as DeFi yield and the ETH price change counts separately.
   const tot=pcs.reduce((a,p)=>a+p.q,0);if(!tot||!iq)return;const f=tot/iq;const L=(R.lots[ik]||(R.lots[ik]=[]));
-  if(isEthLike(ik)&&pcs.length&&pcs.every(p=>p.uq!=null)){const U=pcs.reduce((a,p)=>a+p.uq,0);
+  if(pcs.length&&pcs.every(p=>p.uq!=null&&(p.uk===ik||(isEthLike(ik)&&p.uk&&isEthLike(p.uk))))){const U=pcs.reduce((a,p)=>a+p.uq,0);
     if(U>0){const g=iq/U;for(const p of pcs){const q=p.uq*Math.min(1,g);L.push({q,unit:p.q*p.unit/q,src:p.src,free:p.free,r:p.r||r})}
-      if(iq>U){const pU=ethPx(day),v=(iq-U)*pU;L.push({q:iq-U,unit:pU,src:'yield',free:false,r});R.b.yield+=v;r.income+=v;r.src.yield=(r.src.yield||0)+v;r.lstYield=v;r.lstEth=iq-U}
+      if(iq>U){const pU=hist(ik,day)||ethPx(day),v=(iq-U)*pU;L.push({q:iq-U,unit:pU,src:'yield',free:false,r});R.b.yield+=v;r.income+=v;r.src.yield=(r.src.yield||0)+v;r.lstYield=v;r.lstEth=iq-U;r.lstSym=sym(ik)}
       return}}
-  const lst=isLST(ik);
-  for(const p of pcs)L.push({q:p.q/f,unit:p.unit*f,src:p.src,free:p.free,r:p.r||r,uq:lst?(p.uq!=null?p.uq:(outEth?p.q:undefined)):undefined});
+  // receipt tokens (minted to you from the zero address in this transaction) and staked-ETH tokens remember what went in
+  const minted=r.e.moves.some(m=>m.k===ik&&m.q>0&&ZERO.test(m.a||'')),lst=isLST(ik),track=lst||minted;
+  for(const p of pcs){const uk=p.uk||(track?(lst?(outEth?ok:r.e.nk):ok):undefined);L.push({q:p.q/f,unit:p.unit*f,src:p.src,free:p.free,r:p.r||r,uq:track?(p.uq!=null?p.uq:p.q):undefined,uk})}
 }
 function isWrap(o,i){const a=normSym(o.k),b=normSym(i.k);if(a.length<2||b.length<2||a===b&&o.k===i.k)return false;
   if(!(a.includes(b)||b.includes(a)))return false;const ratio=-o.q/i.q;return ratio>0.5&&ratio<2}
 function carry(R,r,k,q,fmvTotal){const ls=R.lots[k]||(R.lots[k]=[]);const order=ls.filter(l=>l.q>1e-12);
   if(S.method==='lifo')order.reverse();else if(S.method==='hifo')order.sort((a,b)=>b.unit-a.unit);
   let left=q;const out=[];
-  for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left),uq=l.uq!=null?l.uq*take/l.q:undefined;if(uq!=null)l.uq-=uq;l.q-=take;left-=take;out.push({q:take,unit:l.unit,src:l.src,free:l.free,r:l.r,uq});r.parts.push({k,q:take,basis:take*l.unit,pr:take*l.unit,g:0,s:'wrap',from:l.r,kind:'wrap'})}
+  for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left),uq=l.uq!=null?l.uq*take/l.q:undefined;if(uq!=null)l.uq-=uq;l.q-=take;left-=take;out.push({q:take,unit:l.unit,src:l.src,free:l.free,r:l.r,uq,uk:l.uk});r.parts.push({k,q:take,basis:take*l.unit,pr:take*l.unit,g:0,s:'wrap',from:l.r,kind:'wrap'})}
   if(left>1e-12){const unit=q>0?fmvTotal/q:0;out.push({q:left,unit,src:'xin',free:false,r});r.adj.push([k,left]);R.contrib+=left*unit;R.inflow+=left*unit;r.missing+=left*unit;r.parts.push({k,q:left,basis:left*unit,pr:left*unit,g:0,s:'missing',kind:'wrap'})}
   return out}
 function convert(R,r,outs,ins,fmv){
-  if(ins.length===1&&outs.length===1){moveInto(R,r,carry(R,r,outs[0].k,-outs[0].q,fmv(outs[0].k,outs[0].q)),ins[0].k,ins[0].q,r.day,isEthLike(outs[0].k));return}
+  if(ins.length===1&&outs.length===1){moveInto(R,r,carry(R,r,outs[0].k,-outs[0].q,fmv(outs[0].k,outs[0].q)),ins[0].k,ins[0].q,r.day,isEthLike(outs[0].k),outs[0].k);return}
   let B=0,srcs=new Set(),allFree=true;const pcs=[];
   for(const m of outs)for(const pc of carry(R,r,m.k,-m.q,fmv(m.k,m.q))){pcs.push(pc);B+=pc.q*pc.unit;srcs.add(pc.src);if(!pc.free)allFree=false}
   const tin=ins.reduce((a,m)=>a+fmv(m.k,m.q),0);const src=srcs.size===1?[...srcs][0]:'buy';
@@ -615,7 +686,7 @@ function run(){
     if(type==='swap'&&outs.length===1&&ins.length===1&&isWrap(outs[0],ins[0])){
       // Wrapping / depositing into a receipt token (ETH→weETH, ZK→vZK, USDC→aUSDC): carry the cost basis over, no gain or loss.
       r.wrap=true;const o=outs[0],i=ins[0],oq=-o.q;
-      moveInto(R,r,carry(R,r,o.k,oq,fmv(o.k,o.q)),i.k,i.q,day,isEthLike(o.k));r.why=isLST(i.k)?`Staked ETH by converting it into ${sym(i.k)} (liquid staking, e.g. ether.fi or Lido): a DeFi investment, not a sale. Growth of ${sym(i.k)} in ETH terms counts as DeFi yield.`:isLST(o.k)&&isEthLike(i.k)?`Unstaked ${sym(o.k)} back to ETH. ETH beyond what you staked is DeFi yield; your staked ETH keeps its original cost.`:`Converted ${sym(o.k)} into ${sym(i.k)}, a token for the same asset. No gain or loss here; the cost is carried over.`;
+      moveInto(R,r,carry(R,r,o.k,oq,fmv(o.k,o.q)),i.k,i.q,day,isEthLike(o.k),o.k);r.why=isLST(i.k)?`Staked ETH by converting it into ${sym(i.k)} (liquid staking, e.g. ether.fi or Lido): a DeFi investment, not a sale. Growth of ${sym(i.k)} in ETH terms counts as DeFi yield.`:isLST(o.k)&&isEthLike(i.k)?`Unstaked ${sym(o.k)} back to ETH. ETH beyond what you staked is DeFi yield; your staked ETH keeps its original cost.`:`Converted ${sym(o.k)} into ${sym(i.k)}, a token for the same asset. No gain or loss here; the cost is carried over.`;
     }else if(type==='swap'||type==='spend'){
       let proceeds=type==='swap'&&r.valIn>0?r.valIn:r.valOut;
       if(type==='swap'&&r.valIn>0&&r.valOut>0&&(r.valIn<.5*r.valOut||r.valIn>2*r.valOut)){
@@ -713,7 +784,7 @@ function run(){
     // unrealized on lots the engine believes are held, capped at what is actually held
     const scale=eq>0?Math.min(1,aq/eq):0;
     for(const l of ls){const q=l.q*scale,g=q*p-q*l.unit;
-      if(l.uq!=null&&!(l.src==='air'&&l.free)){const pU=ethPx(),u=l.uq*scale,y=q*p-u*pU,pp=u*pU-q*l.unit;R.b.yield+=y;R.b.defiprice+=pp;R.lstOpen=(R.lstOpen||0)+y+pp;R.lstY=(R.lstY||0)+y;l.r.open+=g;l.r.src.yield=(l.r.src.yield||0)+y;l.r.src.defiprice=(l.r.src.defiprice||0)+pp;continue}
+      if(l.uq!=null&&!(l.src==='air'&&l.free)){const pU=(l.uk?cur(l.uk):0)||ethPx(),u=l.uq*scale,y=q*p-u*pU,pp=u*pU-q*l.unit;R.b.yield+=y;R.b.defiprice+=pp;R.lstOpen=(R.lstOpen||0)+y+pp;R.lstY=(R.lstY||0)+y;l.r.open+=g;l.r.src.yield=(l.r.src.yield||0)+y;l.r.src.defiprice=(l.r.src.defiprice||0)+pp;continue}
       const s=l.src==='air'&&l.free?'airdrop':'appreciation';R.b[s]+=g;l.r.open+=g;l.r.src[s]=(l.r.src[s]||0)+g}
     let basis=eb*scale;
     if(eq>0&&aq>0&&p>0){const q=Math.min(aq,eq),avg=eb/eq,g=q*(p-avg);if(Math.abs(g)>=0.5)R.notes.appreciation.push([g,`${qty(q)} ${sym(k)} you still hold: bought at ${pxs(avg)} each, ${pxs(p)} now`])}
@@ -817,7 +888,7 @@ function detail(r){
   let t='';
   if(r.type==='swap'&&r.wrap)t='Same asset in another form: no gain or loss, cost carried over';
   else if((r.type==='swap'||r.type==='spend')&&sold.length)t=`${priceLine} → <span class="${cls(got-cost)}">${usd(got-cost,1)}</span>`;
-  else if(r.lstYield)t=`Got back ${qty(r.lstEth)} ETH more than you staked = <span class="up">${usd(r.lstYield,1)}</span> yield`;
+  else if(r.lstYield)t=`Got back ${qty(r.lstEth)} ${esc(r.lstSym||'ETH')} more than you put in = <span class="up">${usd(r.lstYield,1)}</span> yield`;
   else if(r.type==='withdraw'&&r.income)t=`Your deposit came back at its original cost, plus <span class="up">${usd(r.income,1)}</span> yield`;
   else if(r.type==='xout'&&sold.length)t=`Taken out. ${priceLine} → price change <span class="${cls(got-cost)}">${usd(got-cost,1)}</span>`;
   else if(r.type==='deposit')t='Not a sale: keeps its purchase cost inside the protocol';
@@ -886,7 +957,7 @@ const ro=new ResizeObserver(()=>drawChart());ro.observe(svg);
 
 /* ---------- drawer ---------- */
 let lastFocus=null;
-const EXPL={ethereum:'etherscan.io',arbitrum:'arbiscan.io',optimism:'optimistic.etherscan.io',polygon:'polygonscan.com','zksync-era':'era.zksync.network',scroll:'scrollscan.com','binance-smart-chain':'bscscan.com',avalanche:'snowtrace.io',mantle:'mantlescan.xyz',eth:'etherscan.io',arb:'arbiscan.io',op:'optimistic.etherscan.io',base:'basescan.org',matic:'polygonscan.com',era:'era.zksync.network',scrl:'scrollscan.com',linea:'lineascan.build',cro:'explorer.cronos.org',bsc:'bscscan.com',avax:'snowtrace.io',ftm:'ftmscan.com',xdai:'gnosisscan.io',mnt:'mantlescan.xyz',blast:'blastscan.io',zora:'explorer.zora.energy',sonic:'sonicscan.org',uni:'uniscan.xyz',bera:'berascan.com'};
+const EXPL={ink:'explorer.inkonchain.com',lisk:'blockscout.lisk.com',unichain:'uniscan.xyz',ethereum:'etherscan.io',arbitrum:'arbiscan.io',optimism:'optimistic.etherscan.io',polygon:'polygonscan.com','zksync-era':'era.zksync.network',scroll:'scrollscan.com','binance-smart-chain':'bscscan.com',avalanche:'snowtrace.io',mantle:'mantlescan.xyz',eth:'etherscan.io',arb:'arbiscan.io',op:'optimistic.etherscan.io',base:'basescan.org',matic:'polygonscan.com',era:'era.zksync.network',scrl:'scrollscan.com',linea:'lineascan.build',cro:'explorer.cronos.org',bsc:'bscscan.com',avax:'snowtrace.io',ftm:'ftmscan.com',xdai:'gnosisscan.io',mnt:'mantlescan.xyz',blast:'blastscan.io',zora:'explorer.zora.energy',sonic:'sonicscan.org',uni:'uniscan.xyz',bera:'berascan.com'};
 function explorer(e){if(S.sample)return'';return EXPL[e.chain]?`https://${EXPL[e.chain]}/tx/${e.hash}`:`https://debank.com/profile/${S.addr}/history`}
 function openDrawer(id){
   const r=S.res.byId[id];if(!r)return;const e=r.e,ov=S.over[e.id]||{};lastFocus=document.activeElement;
@@ -1000,13 +1071,13 @@ const MOCK=(()=>{
 
 /* ---------- events ---------- */
 $('#ftype').innerHTML+=Object.entries(TYPES).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
-const go=a=>{S.sample=a===MOCK.addr;$('#passRow').style.display='none';load(a)};
+const go=a=>{S.sample=a===MOCK.addr;const ss=$('#srcSel').value;if(ss)S.source=ss;else if(S.source==='chain'&&!ss)S.source='';$('#passRow').style.display='none';load(a)};
 $('#f').addEventListener('submit',ev=>{ev.preventDefault();const a=$('#addr').value.trim();if(!/^0x[0-9a-fA-F]{40}$/.test(a)){status('That doesn’t look like a wallet address. It should start with 0x and have 42 characters.',true);return}go(a)});
 $('#connect').onclick=async()=>{if(!window.ethereum){status('No browser wallet found. Install MetaMask, Rabby or Coinbase Wallet, or paste your address instead.',true);return}
   try{const a=await window.ethereum.request({method:'eth_requestAccounts'});if(a&&a[0]){$('#addr').value=a[0];go(a[0])}}catch(err){status('The wallet connection was declined.',true)}};
 const unlock=()=>{S.pass=$('#pass').value;store.set('pnl-pass',S.pass);$('#passRow').style.display='none';const a=$('#addr').value.trim();if(/^0x[0-9a-fA-F]{40}$/.test(a))go(a);else status('Unlocked. Paste a wallet address and click Analyze.')};
 $('#passGo').onclick=unlock;$('#pass').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();unlock()}});
-$('#status').addEventListener('click',async ev=>{if(ev.target.id==='moreHist'){ev.target.disabled=true;await readHistory(+$('#depth').value);await finishLoad()}});
+$('#status').addEventListener('click',async ev=>{if(ev.target.id==='goDirect'){S.source='chain';$('#srcSel').value='chain';const a=$('#addr').value.trim()||S.addr;if(a)go(a);return}if(ev.target.id==='moreHist'){ev.target.disabled=true;await readHistory(+$('#depth').value);await finishLoad()}});
 $('#view').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.view=b.dataset.v;$$('#view button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()};
 $('#range').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.range=b.dataset.r;$$('#range button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()};
 $('#airMode').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.airMode=b.dataset.a;store.set('pnl-air',S.airMode);render()};
