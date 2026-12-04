@@ -256,10 +256,12 @@ async function detectSource(){
   S.source=await probe('/api/zerion?path=chains/')?'zerion':await probe(API+'?path=chain/list')?'debank':'rabby';
 }
 /* ---------- Zerion adapter: turns Zerion data into the same shapes the engine uses ---------- */
-async function zr(path,params={}){
+async function zr(path,params={},opt={}){
   return queued(async()=>{
-    for(let a=0;a<7;a++){
-      let r;try{r=await fetch('/api/zerion?'+new URLSearchParams({path,...params}),{headers:S.pass?{'x-app-key':S.pass}:{}})}catch(e){throw new TypeError('network')}
+    for(let a=0;a<(opt.tries||7);a++){
+      let r;const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opt.timeout||25000);
+      try{r=await fetch('/api/zerion?'+new URLSearchParams({path,...params}),{headers:S.pass?{'x-app-key':S.pass}:{},signal:ac.signal})}catch(e){clearTimeout(tm);if(e.name==='AbortError'){if(opt.tries&&a<opt.tries-1){status('Zerion is slow to answer… trying again');continue}throw new Error('timeout')}throw new TypeError('network')}
+      clearTimeout(tm);
       const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
       if(r.status===401){const e=new Error('Password required');e.auth=true;throw e}
       if(r.status===429||r.status===503||r.status===202){const w=Math.min(30,3*2**a);for(let s=w;s>0;s--){status(`Zerion is ${r.status===429?'limiting request speed':'preparing this wallet'}… continuing in <b>${s}s</b>`);await sleep(1000)}continue}
@@ -274,7 +276,13 @@ async function loadZerion(id){
   const ch=await zr('chains/').catch(()=>({data:[]}));
   S.chains={};for(const c of ch?.data||[])S.chains[c.id]={id:c.id,name:c.attributes?.name||c.id,native_token_id:'native'};
   status('Reading balances and DeFi positions across every chain…');prog(.12);
-  const pos=await zr(`wallets/${id}/positions/`,{'filter[positions]':'no_filter',currency:'usd','filter[trash]':'only_non_trash'});
+  let pos=null;S.posNote='';
+  try{pos=await zr(`wallets/${id}/positions/`,{'filter[positions]':'no_filter',currency:'usd','filter[trash]':'only_non_trash'},{timeout:20000,tries:2});
+    try{localStorage.setItem('pnl-pos-'+id,JSON.stringify({t:Date.now(),pos}))}catch(e){}}
+  catch(err){if(err.auth)throw err;
+    let c=null;try{c=JSON.parse(localStorage.getItem('pnl-pos-'+id)||'null')}catch(e){}
+    if(c?.pos){pos=c.pos;S.posNote=`Zerion's DeFi-position service didn't answer, so DeFi positions are from your last load (${new Date(c.t).toLocaleString()}).`}
+    else{status('Zerion\'s DeFi-position service isn\'t answering; loading wallet balances only…');pos=await zr(`wallets/${id}/positions/`,{currency:'usd','filter[trash]':'only_non_trash'});S.posNote='Zerion\'s DeFi-position service didn\'t answer, so open DeFi positions are missing from this result. Try again in a few minutes.'}}
   S.tokens=[];S.rcpt=new Set();const P={},cv={};let total=0;
   for(const d of pos?.data||[]){const a=d.attributes||{};if(a.flags&&a.flags.displayable===false)continue;
     const chain=d.relationships?.chain?.data?.id;if(!chain)continue;const fi=a.fungible_info||{};const tid=zImpl(fi,chain);
@@ -406,7 +414,8 @@ async function finishLoad(){
   await loadPrices();applyTxPrices();buildFill();prog(null);
   if(!S.sample)store.set('pnl-last',S.addr);
   S.src=null;S.proj=null;S.shown=60;render();
-  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.`);
+  const pn=S.posNote?` <b>Note:</b> ${esc(S.posNote)}`:'';
+  status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}`,!!S.posNote);
 }
 
 /* ---------- normalise DeBank history ---------- */
