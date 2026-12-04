@@ -346,6 +346,8 @@ async function chRaw(chain,sub,params={},tries=4){
 }
 async function pool(items,n,fn){const q=[...items];await Promise.all(Array.from({length:n},async()=>{while(q.length){const x=q.shift();await fn(x)}}))}
 const hh2=x=>lc(x&&typeof x==='object'?x.hash:x);
+// chains where the native coin also exists as a token contract: count those transfers as the native coin
+const NATIVE_ALIAS={'zksync-era':'0x000000000000000000000000000000000000800a',celo:'0x471ece3750da237f93b8e339c536989b8978a438',polygon:'0x0000000000000000000000000000000000001010'};
 async function loadDirect(id){
   S.chains={};for(const [c,[n,sy]] of Object.entries(CHAINS_D))S.chains[c]={id:c,name:n,native_token_id:'native',sym:sy};
   S.addrName={};S.skipped=[];S.route={};const active=[];let done=0;const list=Object.keys(CHAINS_D);
@@ -382,14 +384,18 @@ async function readHistoryDirect(pages){
       const v=Number(t.value||0)/1e18;if(ok&&v>0){if(from===me&&to!==me)h.sends.push({amount:v,token_id:'native',to_addr:to});else if(to===me&&from!==me)h.receives.push({amount:v,token_id:'native',from_addr:from})}}
     for(const t of its){const hash=t.transaction_hash||t.tx_hash;if(!hash||t.success===false)continue;const v=Number(t.value||0)/1e18;if(!v)continue;const h=get(hash,Math.floor(Date.parse(t.timestamp)/1000)),from=hh2(t.from),to=hh2(t.to);
       if(to===me&&from!==me)h.receives.push({amount:v,token_id:'native',from_addr:from});else if(from===me&&to!==me)h.sends.push({amount:v,token_id:'native',to_addr:to})}
-    for(const t of tts){const hash=t.transaction_hash||t.tx_hash,tk=t.token||{},ta=lc(tk.address_hash||tk.address);if(!hash||!ta)continue;
+    for(const t of tts){const hash=t.transaction_hash||t.tx_hash,tk=t.token||{};let ta=lc(tk.address_hash||tk.address);if(!hash||!ta)continue;const isNat=NATIVE_ALIAS[c]===ta;if(isNat)ta='native';
       const dec=Number(t.total?.decimals??tk.decimals??18),q=Number(t.total?.value||0)/10**dec;if(!q||!isFinite(q))continue;
       const h=get(hash,Math.floor(Date.parse(t.timestamp)/1000)),from=hh2(t.from),to=hh2(t.to),pr=+(tk.exchange_rate||0);
-      addMeta(c,ta,{symbol:tk.symbol,is_verified:pr>0||tk.reputation==='ok',is_core:pr>0,...(pr>0?{price:pr}:{})});
+      if(!isNat)addMeta(c,ta,{symbol:tk.symbol,is_verified:pr>0||tk.reputation==='ok',is_core:pr>0,...(pr>0?{price:pr}:{})});
       if(tk.reputation==='scam'||tk.reputation==='spam')S.meta[c+':'+ta].scam=true;
       if(!h.tx.name&&t.method)h.tx.name=t.method;
+      if(isNat&&c==='zksync-era'&&(to==='0x0000000000000000000000000000000000008001'||from==='0x0000000000000000000000000000000000008001'))continue; // gas paid to / refunded by zkSync's fee contract
       if(from===me&&to!==me)h.sends.push({amount:q,token_id:ta,to_addr:to});else if(to===me&&from!==me)h.receives.push({amount:q,token_id:ta,from_addr:from})}
-    for(const h of map.values()){if(h.sends.length+h.receives.length&&[...h.sends,...h.receives].every(x=>S.meta[c+':'+x.token_id]?.scam))h.is_scam=true;S.raw.push(h)}
+    for(const h of map.values()){
+      const dd=L=>{const seen=new Set();return L.filter(x=>{if(x.token_id!=='native')return true;const k=x.amount.toPrecision(10)+':'+(x.to_addr||x.from_addr||'');if(seen.has(k))return false;seen.add(k);return true})};
+      h.sends=dd(h.sends);h.receives=dd(h.receives);
+      if(h.sends.length+h.receives.length&&[...h.sends,...h.receives].every(x=>S.meta[c+':'+x.token_id]?.scam))h.is_scam=true;S.raw.push(h)}
     i++;prog(.25+.5*i/Math.max(1,S.activeChains.length))});
   S.truncated=false;
 }
