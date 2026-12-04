@@ -413,13 +413,14 @@ function normalize(){
     const tx=h.tx||{},mine=lc(tx.from_addr)===me,nk=h.chain+':'+(S.chains[h.chain]?.native_token_id||h.chain);
     if(!S.meta[nk])addMeta(h.chain,S.chains[h.chain]?.native_token_id||h.chain,{symbol:S.chains[h.chain]?.native_token_id==='cro'?'CRO':'ETH'});
     const moves=[];
-    for(const s of h.sends||[]){const k=h.chain+':'+s.token_id;if(!S.meta[k])addMeta(h.chain,s.token_id,{symbol:'?'});if(s.amount>0)moves.push({k,q:-s.amount})}
-    for(const r of h.receives||[]){const k=h.chain+':'+r.token_id;if(!S.meta[k])addMeta(h.chain,r.token_id,{symbol:'?'});if(r.amount>0)moves.push({k,q:r.amount})}
+    for(const s of h.sends||[]){const k=h.chain+':'+s.token_id;if(!S.meta[k])addMeta(h.chain,s.token_id,{symbol:'?'});if(s.amount>0)moves.push({k,q:-s.amount,a:lc(s.to_addr)})}
+    for(const r of h.receives||[]){const k=h.chain+':'+r.token_id;if(!S.meta[k])addMeta(h.chain,r.token_id,{symbol:'?'});if(r.amount>0)moves.push({k,q:r.amount,a:lc(r.from_addr)})}
     const ok=tx.status==null||tx.status===1||tx.status===true;
     ev.push({id,hash:h.id,chain:h.chain,ts:h.time_at,name:lc(tx.name||h.cate_id||''),rawName:tx.name||h.cate_id||'',mine,ok,gasQ:mine?(+tx.eth_gas_fee||0):0,gasUsd:mine?(+tx.usd_gas_fee||0):0,nk,proj:h.project_id||'',scam:!!h.is_scam,cate:h.cate_id,
       moves:ok?moves:[]});
   }
   ev.sort((a,b)=>a.ts-b.ts);
+  detectContracts(ev,me);
   // which projects hold positions (now, or ever deposited into)
   const posSet=new Set(S.protos.map(p=>p.id));
   for(const e of ev){const w=e.moves.filter(m=>!S.meta[m.k].rcpt);const nm=e.name+' '+lc(pname(e.proj));if(e.proj&&!RX.bridge.test(nm)&&(RX.dep.test(e.name)||(w.some(m=>m.q<0)&&!w.some(m=>m.q>0))))posSet.add(e.proj)}
@@ -432,6 +433,24 @@ function normalize(){
   const cs=[...new Set(ev.map(e=>e.chain))];
   $('#fchain').innerHTML='<option value="all">All chains</option>'+cs.map(c=>`<option value="${esc(c)}">${esc(cname(c))}</option>`).join('');
   $('#chainsSeen').textContent=S.chainVals.length?`Worth by chain: ${S.chainVals.slice(0,8).map(c=>`${c.name} ${usd(c.usd_value)}`).join(' · ')}`:'';
+}
+const ZERO=/^0x0{40}$/,MAJOR=/^(w?eth|usdc(\.e)?|usdt|dai|w?btc|wbtc|usde|frax|lusd|bnb|pol|matic|avax|cro)$/i;
+function detectContracts(ev,me){
+  const held=new Set(S.tokens.map(t=>t.chain+':'+t.id));
+  // receipt tokens: minted to you from the zero address in a deposit, and not something you hold as a normal token now
+  for(const e of ev){if(!e.mine)continue;const outs=e.moves.filter(m=>m.q<0),ins=e.moves.filter(m=>m.q>0);
+    if(outs.length&&ins.length)for(const m of ins){const mt=S.meta[m.k];if(ZERO.test(m.a||'')&&!mt.native&&!held.has(m.k)&&!MAJOR.test(mt.sym||''))mt.rcpt=true}}
+  // protocol contracts: where you deposit (getting a receipt), or that you send funds to and later pull funds back from yourself
+  const PA=new Map(),sentTo=new Set(),pulled=new Set();
+  for(const e of ev){if(!e.mine||e.proj)continue;const outs=e.moves.filter(m=>m.q<0&&m.a),ins=e.moves.filter(m=>m.q>0&&m.a);
+    const rc=e.moves.find(m=>S.meta[m.k].rcpt);
+    if(rc||RX.dep.test(e.name)&&!/mint/.test(e.name)||RX.wd.test(e.name))for(const m of [...outs,...ins]){if(ZERO.test(m.a)||m.a===me)continue;const k=e.chain+':'+m.a;if(!PA.has(k)||rc)PA.set(k,rc?sym(rc.k):(PA.get(k)||''))}
+    if(outs.length&&!ins.length)outs.forEach(m=>sentTo.add(e.chain+':'+m.a));
+    if(ins.length&&!outs.length)ins.forEach(m=>pulled.add(e.chain+':'+m.a))}
+  for(const k of sentTo)if(pulled.has(k)&&!PA.has(k))PA.set(k,'');
+  for(const e of ev){if(e.proj||!e.mine)continue;
+    for(const m of e.moves){if(!m.a)continue;const k=e.chain+':'+m.a;if(!PA.has(k))continue;const pid='c:'+k;e.proj=pid;
+      if(!S.projDict[pid]){const hint=PA.get(k);S.projDict[pid]={id:pid,name:hint?`${hint} market`:`Contract ${m.a.slice(0,6)}…${m.a.slice(-4)}`}}break}}
 }
 function wmoves(e){return e.moves.filter(m=>!S.meta[m.k].rcpt)}
 function classify(e,posSet){
@@ -448,12 +467,12 @@ function classify(e,posSet){
     if(RX.swap.test(n))return'swap';if(RX.dep.test(n))return'deposit';if(RX.wd.test(n))return'withdraw';return'swap';
   }
   if(ins.length&&outs.length)return'swap';
-  if(ins.length){if(RX.claim.test(n))return'airdrop';if(e.mine)return'xin';return ins.every(m=>S.meta[m.k].core||S.meta[m.k].native)?'xin':'airdrop'}
+  if(ins.length){if(RX.claim.test(n)||ins.every(m=>ZERO.test(m.a||'')&&!MAJOR.test(S.meta[m.k].sym||'')))return'airdrop';if(e.mine)return ins.every(m=>S.meta[m.k].native||MAJOR.test(S.meta[m.k].sym||''))?'xin':'airdrop';return ins.every(m=>S.meta[m.k].core||S.meta[m.k].native)?'xin':'airdrop'}
   return'xout';
 }
 function pairBridges(ev){
   const outs=ev.filter(e=>e.auto==='bridge'&&wmoves(e).some(m=>m.q<0));
-  const cands=ev.filter(e=>['bridge','xin'].includes(e.auto)&&wmoves(e).some(m=>m.q>0)&&!wmoves(e).some(m=>m.q<0));
+  const cands=ev.filter(e=>['bridge','xin','airdrop'].includes(e.auto)&&wmoves(e).some(m=>m.q>0)&&!wmoves(e).some(m=>m.q<0));
   for(const o of outs){const om=wmoves(o).find(m=>m.q<0),os=lc(sym(om.k)).replace(/^w/,'');
     const hit=cands.find(c=>!c.pair&&c.chain!==o.chain&&c.ts>=o.ts-600&&c.ts<=o.ts+2*DAY&&wmoves(c).some(m=>lc(sym(m.k)).replace(/^w/,'')===os&&m.q>=-om.q*.9&&m.q<=-om.q*1.001));
     if(hit){o.pair=hit.id;hit.pair=o.id;hit.auto='bridge'}}
@@ -485,9 +504,23 @@ function carry(R,r,k,q,fmvTotal){const ls=R.lots[k]||(R.lots[k]=[]);const order=
   for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left);l.q-=take;left-=take;out.push({q:take,unit:l.unit,src:l.src,free:l.free,r:l.r});r.parts.push({k,q:take,basis:take*l.unit,pr:take*l.unit,g:0,s:'wrap',from:l.r,kind:'wrap'})}
   if(left>1e-12){const unit=q>0?fmvTotal/q:0;out.push({q:left,unit,src:'xin',free:false,r});r.adj.push([k,left]);R.contrib+=left*unit;R.inflow+=left*unit;r.missing+=left*unit;r.parts.push({k,q:left,basis:left*unit,pr:left*unit,g:0,s:'missing',kind:'wrap'})}
   return out}
-function proto(R,id,chain){return R.P[id]||(R.P[id]={id,chain,name:pname(id)||id,inU:0,outU:0,inQ:{},outQ:{},curQ:{},net:0,asset:0,debt:0,unclaimed:0,items:[],events:[],logo:S.projDict[id]?.logo_url||''})}
+function convert(R,r,outs,ins,fmv){
+  let B=0,srcs=new Set(),allFree=true;const pcs=[];
+  for(const m of outs)for(const pc of carry(R,r,m.k,-m.q,fmv(m.k,m.q))){pcs.push(pc);B+=pc.q*pc.unit;srcs.add(pc.src);if(!pc.free)allFree=false}
+  const tin=ins.reduce((a,m)=>a+fmv(m.k,m.q),0);const src=srcs.size===1?[...srcs][0]:'buy';
+  ins.forEach(m=>{const share=tin>0?fmv(m.k,m.q)/tin:1/ins.length;(R.lots[m.k]||(R.lots[m.k]=[])).push({q:m.q,unit:B*share/m.q,src,free:allFree&&src==='air',r})});
+}
+function release(R,r,P,m,v){
+  // take your own deposited tokens back (original cost basis); anything beyond them is yield
+  const ls=(P.lots[m.k]||[]).filter(l=>l.q>1e-12);let left=m.q;
+  for(const l of ls){if(left<=1e-12)break;const take=Math.min(l.q,left);l.q-=take;left-=take;(R.lots[m.k]||(R.lots[m.k]=[])).push({q:take,unit:l.unit,src:l.src,free:l.free,r:l.r});r.parts.push({k:m.k,q:take,basis:take*l.unit,pr:take*l.unit,g:0,s:'principal',from:l.r,kind:'withdraw'})}
+  if(left>1e-12){const val=v*left/m.q;
+    if(!P.dep&&S.truncated){R.contrib+=val;R.inflow+=val;r.missing+=val;r.adj.push([m.k,left]);(R.lots[m.k]||(R.lots[m.k]=[])).push({q:left,unit:val/left,src:'xin',free:false,r})}
+    else{P.yieldV+=val;R.b.yield+=val;r.src.yield=(r.src.yield||0)+val;r.income+=val;(R.lots[m.k]||(R.lots[m.k]=[])).push({q:left,unit:val/left,src:'yield',free:false,r});r.parts.push({k:m.k,q:left,basis:0,pr:val,g:val,s:'yield',kind:'withdraw'})}}
+}
+function proto(R,id,chain){return R.P[id]||(R.P[id]={id,chain,name:pname(id)||id,inU:0,outU:0,inQ:{},outQ:{},curQ:{},borQ:{},net:0,asset:0,debtU:0,unclaimed:0,items:[],events:[],lots:{},debt:{},claimed:0,yieldV:0,priceV:0,logo:S.projDict[id]?.logo_url||''})}
 function run(){
-  const R={b:{trading:0,appreciation:0,airdrop:0,yield:0,other:0,fees:0,unexplained:0},lots:{},P:{},contrib:0,inflow:0,gas:0,bridge:0,slip:0,gasByChain:{},events:[],byId:{},opening:0,rebase:0};
+  const R={b:{trading:0,appreciation:0,airdrop:0,yield:0,other:0,fees:0,unexplained:0},lots:{},P:{},transit:{},contrib:0,inflow:0,gas:0,bridge:0,slip:0,gasByChain:{},events:[],byId:{},opening:0,rebase:0};
   for(const e of S.events){
     const day=Math.floor(e.ts/DAY),ov=S.over[e.id]||{},type=ov.t||e.auto;
     const r={e,type,day,realized:0,income:0,gasUsd:0,open:0,src:{},parts:[],adj:[],valIn:0,valOut:0,slip:0,xfer:0,missing:0,pq:[],dq:[],air:type==='airdrop'?(ov.a||S.airMode):null};
@@ -512,11 +545,35 @@ function run(){
       const tin=ins.reduce((a,m)=>a+fmv(m.k,m.q),0);
       ins.forEach(m=>lot(m,type==='swap'?proceeds*(tin>0?fmv(m.k,m.q)/tin:1/ins.length)/m.q:fmv(m.k,m.q)/m.q,'buy'));
     }else if(P){
-      outs.forEach(m=>{const v=fmv(m.k,m.q);P.inU+=v;P.inQ[m.k]=(P.inQ[m.k]||0)-m.q;consume(R,r,m.k,-m.q,v,'defi');if(type==='repay')r.dq.push([m.k,m.q]);else r.pq.push([P.id,m.k,-m.q])});
-      ins.forEach(m=>{const v=fmv(m.k,m.q);P.outU+=v;P.outQ[m.k]=(P.outQ[m.k]||0)+m.q;lot(m,v/m.q,type==='yield'?'yield':'xin');if(type==='borrow')r.dq.push([m.k,m.q]);else r.pq.push([P.id,m.k,-m.q])});
+      if((type==='deposit'||type==='withdraw')&&outs.length&&ins.length){
+        // Swapping into / out of a token that represents the position (LP token, liquid-staking token): carry the cost basis over.
+        P.inU+=r.valOut;P.outU+=r.valIn;convert(R,r,outs,ins,fmv);r.conv=true;
+      }else if(type==='deposit'){
+        outs.forEach(m=>{const v=fmv(m.k,m.q);P.inU+=v;P.inQ[m.k]=(P.inQ[m.k]||0)-m.q;P.dep=true;
+          for(const pc of carry(R,r,m.k,-m.q,v))(P.lots[m.k]||(P.lots[m.k]=[])).push(pc);r.pq.push([P.id,m.k,-m.q])});
+      }else if(type==='withdraw'){
+        ins.forEach(m=>{const v=fmv(m.k,m.q);P.outU+=v;P.outQ[m.k]=(P.outQ[m.k]||0)+m.q;release(R,r,P,m,v);r.pq.push([P.id,m.k,-m.q])});
+      }else if(type==='yield'){
+        ins.forEach(m=>{const v=fmv(m.k,m.q);P.outU+=v;P.claimed+=v;P.yieldV+=v;R.b.yield+=v;r.src.yield=(r.src.yield||0)+v;r.income+=v;lot(m,v/m.q,'yield')});
+        outs.forEach(m=>{const v=fmv(m.k,m.q);r.xfer-=v;R.contrib-=v;consume(R,r,m.k,-m.q,v,'move')});
+      }else if(type==='borrow'){
+        ins.forEach(m=>{const v=fmv(m.k,m.q);P.outU+=v;const d=P.debt[m.k]||(P.debt[m.k]={q:0,v:0});d.q+=m.q;d.v+=v;lot(m,v/m.q,'xin');r.dq.push([m.k,m.q])});
+      }else if(type==='repay'){
+        outs.forEach(m=>{const q=-m.q,v=fmv(m.k,m.q);P.inU+=v;consume(R,r,m.k,q,v,'move');const d=P.debt[m.k]||{q:0,v:0},dq=Math.min(q,d.q),bv=d.q?d.v*dq/d.q:0,pv=v*dq/q;
+          const priceG=bv-pv,interest=v-pv;R.b.appreciation+=priceG;P.priceV+=priceG;R.b.yield-=interest;P.yieldV-=interest;r.src.appreciation=(r.src.appreciation||0)+priceG;r.src.yield=(r.src.yield||0)-interest;r.realized+=priceG-interest;
+          if(P.debt[m.k]){d.q-=dq;d.v-=bv}r.dq.push([m.k,m.q])});
+      }
     }else if(type==='bridge'){
-      outs.forEach(m=>{const v=fmv(m.k,m.q);R.bridge+=v;r.bridgeOut=v;consume(R,r,m.k,-m.q,v,'move')});
-      ins.forEach(m=>{const v=fmv(m.k,m.q);R.bridge-=v;lot(m,v/m.q,'xin')});
+      // Moving your own tokens between chains: keep the original cost basis; only what the bridge kept is a cost.
+      outs.forEach(m=>{const v=fmv(m.k,m.q);r.bridgeOut=(r.bridgeOut||0)+v;const pcs=carry(R,r,m.k,-m.q,v);(R.transit[e.id]||(R.transit[e.id]=[])).push({q:-m.q,pcs})});
+      if(ins.length){const tr=R.transit[e.pair]||[];const sentQ=tr.reduce((a,t)=>a+t.q,0),pcs=tr.flatMap(t=>t.pcs),inQ=ins.reduce((a,m)=>a+m.q,0);
+        if(pcs.length&&sentQ>0){const f=Math.min(1,inQ/sentQ),k=ins[0].k;let lost=0;
+          const added=[];for(const pc of pcs){const l={q:pc.q*f,unit:pc.unit,src:pc.src,free:pc.free,r:pc.r||r};added.push(l);(R.lots[k]||(R.lots[k]=[])).push(l);lost+=pc.q*(1-f)*pc.unit}
+          const tot=added.reduce((x,l)=>x+l.q,0);if(tot>0&&inQ>tot)for(const l of added){l.unit*=tot/inQ;l.q*=inQ/tot}
+          if(lost>0){R.b.fees-=lost;R.bridge+=lost;r.src.fees=(r.src.fees||0)-lost;r.bridgeCost=lost}
+          delete R.transit[e.pair];
+        }else ins.forEach(m=>{const v=fmv(m.k,m.q);R.contrib+=v;R.inflow+=v;r.xfer+=v;lot(m,v/m.q,'xin')});
+      }
     }else{
       outs.forEach(m=>{const v=fmv(m.k,m.q);r.xfer-=v;R.contrib-=v;consume(R,r,m.k,-m.q,v,'move')});
       ins.forEach(m=>{const v=fmv(m.k,m.q);let unit=v/m.q,src='xin',free=false;
@@ -528,26 +585,37 @@ function run(){
     R.events.push(r);R.byId[e.id]=r;
   }
   // bridge costs (value that left on one chain and didn't arrive on the other)
-  if(R.bridge>0){R.b.fees-=R.bridge}
   // live DeFi positions
   for(const p of S.protos){const P=proto(R,p.id,p.chain);P.name=p.name||P.name;P.logo=p.logo_url||P.logo;P.site=p.site_url;
-    for(const it of p.portfolio_item_list||[]){const st=it.stats||{};P.net+=st.net_usd_value||0;P.asset+=st.asset_usd_value||0;P.debt+=st.debt_usd_value||0;P.items.push(it);
+    for(const it of p.portfolio_item_list||[]){const st=it.stats||{};P.net+=st.net_usd_value||0;P.asset+=st.asset_usd_value||0;P.debtU+=st.debt_usd_value||0;P.items.push(it);
       const d=it.detail||{};
       for(const t of d.supply_token_list||[]){const k=(t.chain||p.chain)+':'+t.id;P.curQ[k]=(P.curQ[k]||0)+t.amount}
       for(const t of d.reward_token_list||[]){const k=(t.chain||p.chain)+':'+t.id;P.curQ[k]=(P.curQ[k]||0)+t.amount;P.unclaimed+=t.amount*(t.price||cur(k))}
-      for(const t of d.borrow_token_list||[]){const k=(t.chain||p.chain)+':'+t.id;P.curQ[k]=(P.curQ[k]||0)-t.amount}
+      for(const t of d.borrow_token_list||[]){const k=(t.chain||p.chain)+':'+t.id;P.borQ[k]=(P.borQ[k]||0)+t.amount}
       if(d.health_rate)P.health=d.health_rate}}
+  // Positions Zerion lists under a named app, matched with flows we only knew by contract address
+  for(const P of Object.values(R.P)){if(P.events.length||!P.items.length)continue;
+    const Q=Object.values(R.P).find(q=>q!==P&&q.id.startsWith('c:')&&q.chain===P.chain&&!q.items.length&&Object.keys(q.lots).some(k=>P.curQ[k]||P.borQ[k]));
+    if(Q){for(const [k,ls] of Object.entries(Q.lots))(P.lots[k]||(P.lots[k]=[])).push(...ls);for(const [k,d] of Object.entries(Q.debt)){const x=P.debt[k]||(P.debt[k]={q:0,v:0});x.q+=d.q;x.v+=d.v}
+      P.inU+=Q.inU;P.outU+=Q.outU;P.claimed+=Q.claimed;P.yieldV+=Q.yieldV;P.priceV+=Q.priceV;P.events.push(...Q.events);P.dep=P.dep||Q.dep;delete R.P[Q.id]}}
   R.defi={net:0,pnl:0,yield:0,price:0};
   for(const P of Object.values(R.P)){
-    const firstT=P.events[0]?.type;
-    if(P.inU===0&&P.outU===0&&P.net!==0){P.opening=true;R.contrib+=P.net;R.opening+=P.net;P.pnl=0;P.yieldV=0;P.priceV=0}
-    else if(S.truncated&&P.events.length&&firstT!=='deposit'&&firstT!=='borrow'){const o=P.net+P.outU-P.inU;P.partial=true;R.contrib+=o;R.opening+=o;P.pnl=0;P.yieldV=0;P.priceV=0}
-    else{P.pnl=P.net+P.outU-P.inU;const ks=new Set([...Object.keys(P.inQ),...Object.keys(P.outQ),...Object.keys(P.curQ)]);P.earned={};let yv=0;
-      for(const k of ks){const e=(P.curQ[k]||0)+(P.outQ[k]||0)-(P.inQ[k]||0);if(Math.abs(e)>1e-12){P.earned[k]=e;yv+=e*cur(k)}}
-      if(P.net===0&&Object.keys(P.curQ).length===0){}// closed position
-      P.yieldV=yv;P.priceV=P.pnl-yv}
-    R.b.yield+=P.yieldV;R.b.appreciation+=P.priceV;R.defi.net+=P.net;R.defi.pnl+=P.pnl;R.defi.yield+=P.yieldV;R.defi.price+=P.priceV;
-    for(const r of P.events){r.src.yield=(r.src.yield||0)+0}
+    if(!P.events.length&&P.items.length){P.opening=true;R.contrib+=P.net;R.opening+=P.net;P.pnl=0;R.defi.net+=P.net;continue}
+    // principal still inside the protocol: price change vs what you paid; extra tokens = yield; missing tokens = loss
+    const keys=new Set([...Object.keys(P.lots),...Object.keys(P.curQ)]);
+    for(const k of keys){const ls=(P.lots[k]||[]).filter(l=>l.q>1e-12),L=ls.reduce((a,l)=>a+l.q,0),C=Math.max(0,P.curQ[k]||0),p=cur(k);
+      if(L>0){const frac=Math.min(1,C/L);
+        for(const l of ls){const q=l.q*frac,g=q*p-q*l.unit,s=l.src==='air'&&l.free?'airdrop':'appreciation';R.b[s]+=g;l.r.open+=g;l.r.src[s]=(l.r.src[s]||0)+g;if(s==='appreciation')P.priceV+=g;
+          const lost=l.q*(1-frac)*l.unit;if(lost>0){R.b.yield-=lost;P.yieldV-=lost}}
+        if(C>L){const v=(C-L)*p;R.b.yield+=v;P.yieldV+=v}}
+      else if(C>0){const v=C*p;R.b.yield+=v;P.yieldV+=v}}
+    // open loans: price change on what you owe, plus interest
+    for(const [k,D] of Object.entries(P.borQ)){const p=cur(k),d=P.debt[k];
+      if(d&&d.q>0){const g=d.v-d.q*p,int=Math.max(0,D-d.q)*p;R.b.appreciation+=g;P.priceV+=g;R.b.yield-=int;P.yieldV-=int}
+      else{R.contrib-=D*p;R.opening-=D*p}}
+    P.pnl=P.yieldV+P.priceV;P.earned={};
+    for(const k of keys){const e=(P.curQ[k]||0)+(P.outQ[k]||0)-(P.inQ[k]||0);if(Math.abs(e)>1e-12)P.earned[k]=e}
+    R.defi.net+=P.net;R.defi.pnl+=P.pnl;R.defi.yield+=P.yieldV;R.defi.price+=P.priceV;
   }
   // wallet: engine lots vs actual balances
   R.hold=[];R.walletVal=0;const actual={};
@@ -714,7 +782,7 @@ function explorer(e){if(S.sample)return'';return EXPL[e.chain]?`https://${EXPL[e
 function openDrawer(id){
   const r=S.res.byId[id];if(!r)return;const e=r.e,ov=S.over[e.id]||{};lastFocus=document.activeElement;
   const srcRows=Object.entries(r.src).filter(([,v])=>Math.abs(v)>=.005).map(([k,v])=>`<div class="fl"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c-${k});margin-right:8px"></i>${SRC[k][0]}</span><b class="num ${cls(v)}">${usd(v,1)}</b></div>`).join('')||'<p class="mut">No profit or loss from this one on its own.</p>';
-  const parts=r.parts.map(p=>`<tr><td>${qty(p.q)} ${esc(sym(p.k))}${p.kind==='gas'?' <small class="mut">gas</small>':''}</td><td class="num">${usd(p.basis)}</td><td class="num">${usd(p.pr)}</td><td class="num ${cls(p.g)}">${p.s==='missing'?'<small class="mut">no history</small>':usd(p.g,1)}</td><td>${p.from?`<button class="linkbtn" data-open="${esc(p.from.e.id)}">${fdate(p.from.e.ts)}</button>`:'—'}</td></tr>`).join('');
+  const parts=r.parts.map(p=>`<tr><td>${qty(p.q)} ${esc(sym(p.k))}${p.kind==='gas'?' <small class="mut">gas</small>':''}</td><td class="num">${usd(p.basis)}</td><td class="num">${usd(p.pr)}</td><td class="num ${cls(p.g)}">${p.s==='missing'?'<small class="mut">no history</small>':p.s==='principal'?'<small class="mut">your deposit back</small>':p.s==='wrap'?'<small class="mut">basis carried</small>':usd(p.g,1)}</td><td>${p.from?`<button class="linkbtn" data-open="${esc(p.from.e.id)}">${fdate(p.from.e.ts)}</button>`:'—'}</td></tr>`).join('');
   const P=e.proj&&S.res.P[e.proj];const link=explorer(e);
   $('#drawer').innerHTML=`<button class="x" id="dClose" aria-label="Close">✕</button><span class="tag"><i style="background:var(${TCOL[r.type]})"></i>${TYPES[r.type]}</span>
   <h3 id="dTitle" class="${cls(r.tot)}">${usd(r.tot,1)}</h3><p class="mut" style="margin:0">${fdate(e.ts)} · ${esc(cname(e.chain))}${e.rawName?' · '+esc(e.rawName):''}${e.proj?' · '+esc(pname(e.proj)):''}</p>
@@ -724,7 +792,7 @@ function openDrawer(id){
   <div class="dsec"><b>Where this money came from</b>${srcRows}</div>
   <div class="dsec"><b>Numbers</b>
     <div class="fl"><span>Value received</span><span class="num">${usd(r.valIn)}</span></div><div class="fl"><span>Value given</span><span class="num">${usd(r.valOut)}</span></div>
-    <div class="fl"><span>Gas fee</span><span class="num dn">${r.gasUsd?usd(-r.gasUsd):'—'}</span></div>${r.wrap?'<div class="fl"><span>Wrap / deposit into receipt token</span><span class="num mut">cost basis carried over</span></div>':''}${r.slip?`<div class="fl"><span>Swap cost (fee + slippage)</span><span class="num">${usd(-r.slip)}</span></div>`:''}${r.type==='bridge'&&r.bridgeOut&&e.pair?`<div class="fl"><span>Bridge cost</span><span class="num dn">${usd(-(r.bridgeOut-(S.res.byId[e.pair]?.valIn||0)))}</span></div>`:''}
+    <div class="fl"><span>Gas fee</span><span class="num dn">${r.gasUsd?usd(-r.gasUsd):'—'}</span></div>${r.wrap?'<div class="fl"><span>Wrap / deposit into receipt token</span><span class="num mut">cost basis carried over</span></div>':''}${r.slip?`<div class="fl"><span>Swap cost (fee + slippage)</span><span class="num">${usd(-r.slip)}</span></div>`:''}${r.bridgeCost?`<div class="fl"><span>Bridge cost (tokens the bridge kept)</span><span class="num dn">${usd(-r.bridgeCost)}</span></div>`:''}${r.type==='bridge'?'<div class="fl"><span>Cost basis</span><span class="num mut">carried over from the other chain</span></div>':''}
     <div class="fl"><span>Locked in (P&amp;L)</span><b class="num ${cls(r.pnl)}">${usd(r.pnl,1)}</b></div><div class="fl"><span>Still open on what you received</span><b class="num ${cls(r.open)}">${usd(r.open,1)}</b></div></div>
   ${parts?`<div class="dsec"><b>Lots used up</b><div class="scroll"><table><thead><tr><th>Amount</th><th class="num">Cost</th><th class="num">Value</th><th class="num">Gain</th><th>Bought</th></tr></thead><tbody>${parts}</tbody></table></div>${r.missing?'<p class="note">Some tokens had no purchase in the history that was read, so they were treated as bought at that day’s price.</p>':''}</div>`:''}
   <div class="dsec"><b>Fix the type</b><select id="dType" style="width:100%">${Object.entries(TYPES).map(([k,l])=>`<option value="${k}" ${k===r.type?'selected':''}>${l}${k===e.auto?' (detected)':''}</option>`).join('')}</select>
