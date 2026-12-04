@@ -110,6 +110,7 @@ body.empty .res{display:none!important}
     <p class="note" style="font-size:14px;margin:6px 0 10px">Click a source to see what's behind it.</p>
     <div id="sources"></div><div id="srcNote"></div>
     <div class="opts">
+      <div><b>Show DeFi as</b><br><div class="seg dv" style="margin-top:6px"><button data-dv="split" aria-pressed="true">Yield and price change separately</button><button data-dv="net" aria-pressed="false">One net result</button></div><p class="dvNote"></p></div>
       <div><b>Airdrops count as</b><br><div class="seg" id="airMode" style="margin-top:6px"><button data-a="free" aria-pressed="true">Free (cost $0)</button><button data-a="market" aria-pressed="false">Bought at price on arrival</button></div><p id="airNote"></p></div>
       <div><label for="method"><b>Cost basis method</b></label><br><select id="method" style="margin-top:6px"><option value="fifo">FIFO: first in, first out</option><option value="lifo">LIFO: last in, first out</option><option value="hifo">HIFO: highest cost first</option></select></div>
     </div>
@@ -128,8 +129,9 @@ body.empty .res{display:none!important}
 <section class="band rule res" id="defi"><div class="wrap">
   <h2>DeFi, protocol by protocol</h2>
   <p class="note" style="font-size:14px;margin:6px 0 4px">Live positions. P&amp;L = worth now + taken out − put in, then split into yield (extra tokens earned) and price moves while deposited. Click a row for positions and transactions.</p>
+  <div style="margin:10px 0"><div class="seg dv"><button data-dv="split" aria-pressed="true">Yield and price change separately</button><button data-dv="net" aria-pressed="false">One net result</button></div></div>
   <div class="hl" id="defiHl"></div>
-  <div class="scroll"><table class="ptbl stack" id="ptbl"><thead><tr><th>Protocol</th><th class="num">Worth now</th><th class="num">Put in</th><th class="num">Taken out</th><th class="num">P&amp;L</th><th class="num">Yield</th><th class="num">Price moves</th><th class="num">Unclaimed</th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll"><table class="ptbl stack" id="ptbl" data-view="split"><thead><tr><th>Protocol</th><th class="num">Worth now</th><th class="num">Put in</th><th class="num">Taken out</th><th class="num">P&amp;L</th><th class="num">Yield</th><th class="num">Price moves</th><th class="num">Unclaimed</th></tr></thead><tbody></tbody></table></div>
 </div></section>
 
 <style>
@@ -183,6 +185,7 @@ td{border-bottom:1px solid var(--line);padding:9px 6px;vertical-align:top}
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:9}
 #drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--bg);border-left:1px solid var(--line);z-index:10;overflow-y:auto;transform:translateX(100%);transition:transform .2s;padding:22px clamp(16px,3vw,28px) 40px}
 #drawer.on{transform:none}#scrim.on{display:block}
+#ptbl[data-view=net] th:nth-child(6),#ptbl[data-view=net] th:nth-child(7),#ptbl[data-view=net] td:nth-child(6),#ptbl[data-view=net] td:nth-child(7){display:none}
 #drawer h3{font-size:28px;margin:6px 0 4px}#drawer .dsec{margin-top:22px}#drawer .dsec>b{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:6px}
 #drawer table td,#drawer table th{padding:6px 4px}.x{float:right}
 </style>
@@ -200,11 +203,11 @@ const LLAMA={ethereum:'ethereum',arbitrum:'arbitrum',optimism:'optimism',polygon
 const NATIVE_CG={ETH:'ethereum',POL:'polygon-ecosystem-token',MATIC:'matic-network',CRO:'crypto-com-chain',BNB:'binancecoin',AVAX:'avalanche-2',FTM:'fantom',S:'sonic-3',XDAI:'xdai',MNT:'mantle',CELO:'celo',METIS:'metis-token',GLMR:'moonbeam',CORE:'coredaoorg',KAVA:'kava',SEI:'sei-network',BERA:'berachain-bera',RON:'ronin',HYPE:'hyperliquid',FLR:'flare-networks',RBTC:'rootstock',BTC:'bitcoin',CFX:'conflux-token',OKT:'oec-token'};
 const TYPES={swap:'Trade',spend:'Sell / spend',deposit:'DeFi deposit',withdraw:'DeFi withdraw',yield:'DeFi reward',borrow:'Borrow',repay:'Repay',airdrop:'Airdrop',other:'Other income',xin:'Transfer in',xout:'Transfer out',bridge:'Bridge',fee:'Fee only'};
 const TCOL={swap:'--c-trading',spend:'--c-trading',deposit:'--c-yield',withdraw:'--c-yield',yield:'--c-yield',borrow:'--c-other',repay:'--c-other',airdrop:'--c-airdrop',other:'--c-other',xin:'--mut',xout:'--mut',bridge:'--mut',fee:'--c-fees'};
-const SRC={trading:['Trading','swaps & sells'],appreciation:['Appreciation','price gains'],airdrop:['Airdrops','free or at arrival price'],yield:['DeFi yield','interest, fees, rewards'],other:['Other income','gifts, misc.'],fees:['Fees','gas & bridges'],unexplained:['Unexplained','gaps in history']};
+const SRC={trading:['Trading','sold vs what you paid'],appreciation:['Price change','held tokens vs what you paid'],airdrop:['Airdrops','ZKsync, Scroll and the like'],yield:['DeFi yield','APY: extra tokens earned'],defiprice:['DeFi price change','deposits’ value vs what you paid'],defi:['DeFi (net)','yield + price change on deposits'],other:['Other income','gifts, misc.'],fees:['Fees','gas & bridges'],unexplained:['Unexplained','gaps in history']};
 const RX={dep:/deposit|supply|stake|mint|addliquidity|increaseliquidity|lock|enter|join|provide|submit|zapin|bond|open/,wd:/withdraw|redeem|unstake|removeliquidity|decreaseliquidity|exit|burn|unlock|unbond|leave|zapout|collect|close/,claim:/claim|harvest|getreward|reward/,swap:/swap|exact|trade|fill|sellto|buy|order|unoswap|transform|route|aggregat/,bridge:/bridge|across|stargate|hop_|orbiter|relay|synapse|celer|socket|li\.?fi|squid|rhino|bungee|jumper|meson|layerzero|depositeth|outboundtransfer|sendtol2|requestl2transaction|depositv3|finalizedeposit|wormhole|portal/,borrow:/borrow/,repay:/repay/};
 const YIELD_TOK=/^(st|wst|r|cb|we|e|ez|rs|os|m|sw|ankr|s|a|am|av|c)(eth|usde|dai|usds|frax|matic|pol|avax|bnb|cro|usdc|usdt|wbtc|btc)$|^a(eth|arb|opt|bas|pol|ava|lin|scr|zks)[A-Z0-9]/i;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const S={addr:'',sample:true,source:'',method:store.get('pnl-method','fifo'),airMode:store.get('pnl-air','free'),hideU:true,over:{},sort:{k:'ts',d:-1},ftype:'all',fchain:'all',src:null,proj:null,q:'',shown:60,range:'all',view:'value',pass:store.get('pnl-pass',''),
+const S={addr:'',sample:true,source:'',defiView:store.get('pnl-defiview','split'),method:store.get('pnl-method','fifo'),airMode:store.get('pnl-air','free'),hideU:true,over:{},sort:{k:'ts',d:-1},ftype:'all',fchain:'all',src:null,proj:null,q:'',shown:60,range:'all',view:'value',pass:store.get('pnl-pass',''),
   chains:{},meta:{},events:[],protos:[],tokens:[],total:0,chainVals:[],prices:{},fill:{},d0:0,truncated:false,cursor:0,projDict:{},res:null};
 
 const usd=(v,sign)=>{const a=Math.abs(v);const s=a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e4?Math.round(a).toLocaleString('en-US'):a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return(v<=-0.005?'−':sign&&v>=0.005?'+':'')+'$'+s};
@@ -450,33 +453,46 @@ function detectContracts(ev,me){
   for(const k of sentTo)if(pulled.has(k)&&!PA.has(k))PA.set(k,'');
   for(const e of ev){if(e.proj||!e.mine)continue;
     for(const m of e.moves){if(!m.a)continue;const k=e.chain+':'+m.a;if(!PA.has(k))continue;const pid='c:'+k;e.proj=pid;
-      if(!S.projDict[pid]){const hint=PA.get(k);S.projDict[pid]={id:pid,name:hint?`${hint} market`:`Contract ${m.a.slice(0,6)}…${m.a.slice(-4)}`}}break}}
+      if(!S.projDict[pid]){const hint=PA.get(k);S.projDict[pid]={id:pid,name:hint?`${hint} market`:`Contract ${m.a.slice(0,6)}…${m.a.slice(-4)}`,why:hint?'receipt':'roundtrip',hint}}break}}
 }
 function wmoves(e){return e.moves.filter(m=>!S.meta[m.k].rcpt)}
 function classify(e,posSet){
-  if(e.scam)return'fee';
-  const w=wmoves(e),ins=w.filter(m=>m.q>0),outs=w.filter(m=>m.q<0),n=e.name,proj=e.proj,nm=n+' '+lc(proj)+' '+lc(pname(proj));
-  if(!ins.length&&!outs.length)return e.moves.length&&proj?(RX.wd.test(n)?'withdraw':'deposit'):'fee';
-  if(RX.bridge.test(nm)&&!(ins.length&&outs.length))return'bridge';
+  const W=(t,why)=>{e.why=why;return t};
+  if(e.scam)return W('fee','Marked as spam by the data provider; ignored.');
+  const w=wmoves(e),ins=w.filter(m=>m.q>0),outs=w.filter(m=>m.q<0),n=e.name,proj=e.proj,nm=n+' '+lc(proj)+' '+lc(pname(proj)),app=pname(proj),pr=proj?S.projDict[proj]:null;
+  const how=pr?.why==='receipt'?` (it issued you a receipt token, ${esc(pr.hint||'')})`:pr?.why==='roundtrip'?' (you sent funds there and later pulled them back yourself)':'';
+  if(!ins.length&&!outs.length)return e.moves.length&&proj?W(RX.wd.test(n)?'withdraw':'deposit',`Only receipt tokens moved in ${app}.`):W('fee','No tokens moved: only gas was paid (an approval or a contract call).');
+  if(RX.bridge.test(nm)&&!(ins.length&&outs.length))return W('bridge',`Bridge transaction${app?' via '+app:''}: tokens moving between chains.`);
   if(proj){
-    if(RX.borrow.test(n)&&ins.length)return'borrow';
-    if(RX.repay.test(n)&&outs.length)return'repay';
-    if(ins.length&&!outs.length){if(RX.claim.test(n))return posSet.has(proj)?'yield':'airdrop';if(RX.wd.test(n)||(e.mine&&posSet.has(proj)))return'withdraw';return e.mine?'withdraw':'airdrop'}
-    if(outs.length&&!ins.length)return'deposit';
-    const syms=new Set(w.map(m=>lc(sym(m.k)).replace(/^w/,'')));if(syms.size===1)return'swap';
-    if(RX.swap.test(n))return'swap';if(RX.dep.test(n))return'deposit';if(RX.wd.test(n))return'withdraw';return'swap';
+    if(RX.borrow.test(n)&&ins.length)return W('borrow',`Borrowed from ${app}.`);
+    if(RX.repay.test(n)&&outs.length)return W('repay',`Repaid a loan on ${app}.`);
+    if(ins.length&&!outs.length){
+      if(RX.claim.test(n))return posSet.has(proj)?W('yield',`Rewards claimed from ${app}, where you have deposits.`):W('airdrop',`Tokens claimed from ${app} without paying anything for them.`);
+      if(RX.wd.test(n)||(e.mine&&posSet.has(proj)))return W('withdraw',`Taken out of ${app}${how}. Your deposit comes back at its original cost; anything extra is yield.`);
+      return e.mine?W('withdraw',`Taken out of ${app}${how}.`):W('airdrop',`Sent to you by ${app} without you doing anything.`)}
+    if(outs.length&&!ins.length)return W('deposit',`Put into ${app}${how}. Not a sale: it keeps its purchase cost while deposited.`);
+    const syms=new Set(w.map(m=>lc(sym(m.k)).replace(/^w/,'')));if(syms.size===1)return W('swap','Wrapped or unwrapped the same asset.');
+    if(RX.swap.test(n))return W('swap',`Swapped on ${app}: you gave one token and got another.`);
+    if(RX.dep.test(n))return W('deposit',`Deposited into ${app} and received a token representing the position.`);
+    if(RX.wd.test(n))return W('withdraw',`Withdrew from ${app}, returning the position token.`);
+    return W('swap',`Gave and received different tokens via ${app}.`);
   }
-  if(ins.length&&outs.length)return'swap';
-  if(ins.length){if(RX.claim.test(n)||ins.every(m=>ZERO.test(m.a||'')&&!MAJOR.test(S.meta[m.k].sym||'')))return'airdrop';if(e.mine)return ins.every(m=>S.meta[m.k].native||MAJOR.test(S.meta[m.k].sym||''))?'xin':'airdrop';return ins.every(m=>S.meta[m.k].core||S.meta[m.k].native)?'xin':'airdrop'}
-  return'xout';
+  if(ins.length&&outs.length)return W('swap','You gave tokens and got different tokens back in one transaction.');
+  if(ins.length){
+    if(ins.every(m=>ZERO.test(m.a||'')&&!MAJOR.test(S.meta[m.k].sym||'')))return W('airdrop','Tokens were created (minted) straight into your wallet without you paying anything: typical of airdrops like ZKsync or Scroll.');
+    if(RX.claim.test(n))return W('airdrop','You claimed tokens you had not paid for.');
+    if(e.mine)return ins.every(m=>S.meta[m.k].native||MAJOR.test(S.meta[m.k].sym||''))?W('xin','You pulled funds into this wallet; counted as money put in at its value that day.'):W('airdrop','You claimed tokens from a contract without paying for them.');
+    return ins.every(m=>S.meta[m.k].core||S.meta[m.k].native)?W('xin','Arrived from another address (an exchange, another wallet). Counted as money you put in, at its value that day; not profit.'):W('airdrop','Tokens sent to you by a contract without you paying anything.');
+  }
+  return W('xout','Sent to another address (an exchange, another wallet). Counted as money taken out, at its value that day.');
 }
 function pairBridges(ev){
   const outs=ev.filter(e=>e.auto==='bridge'&&wmoves(e).some(m=>m.q<0));
   const cands=ev.filter(e=>['bridge','xin','airdrop'].includes(e.auto)&&wmoves(e).some(m=>m.q>0)&&!wmoves(e).some(m=>m.q<0));
   for(const o of outs){const om=wmoves(o).find(m=>m.q<0),os=lc(sym(om.k)).replace(/^w/,'');
     const hit=cands.find(c=>!c.pair&&c.chain!==o.chain&&c.ts>=o.ts-600&&c.ts<=o.ts+2*DAY&&wmoves(c).some(m=>lc(sym(m.k)).replace(/^w/,'')===os&&m.q>=-om.q*.9&&m.q<=-om.q*1.001));
-    if(hit){o.pair=hit.id;hit.pair=o.id;hit.auto='bridge'}}
-  for(const e of ev)if(e.auto==='bridge'&&!e.pair)e.auto=wmoves(e).some(m=>m.q<0)?'xout':'xin';
+    if(hit){o.pair=hit.id;hit.pair=o.id;hit.auto='bridge';o.why=`Bridged to ${cname(hit.chain)}: matched with the arrival there. Your own money moving, so not a gain; the original cost is carried over and only what the bridge kept is a fee.`;hit.why=`Arrived from ${cname(o.chain)} (matched with the bridge transaction there). Keeps the cost you originally paid.`}}
+  for(const e of ev)if(e.auto==='bridge'&&!e.pair){const out=wmoves(e).some(m=>m.q<0);e.auto=out?'xout':'xin';e.why=out?'Bridged out, but no matching arrival on a chain this app reads, so counted as money taken out.':'Arrived through a bridge with no matching departure found, so counted as money put in (not profit).'}
 }
 function buildFill(){
   const ts=S.events.map(e=>Math.floor(e.ts/DAY));S.d0=(ts.length?Math.min(...ts):today())-2;const n=today()-S.d0+1;S.fill={};
@@ -490,21 +506,38 @@ function consume(R,r,k,q,proceeds,kind){
   const ls=R.lots[k]||(R.lots[k]=[]);const order=ls.filter(l=>l.q>1e-12);
   if(S.method==='lifo')order.reverse();else if(S.method==='hifo')order.sort((a,b)=>b.unit-a.unit);
   let left=q;
-  for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left);l.q-=take;left-=take;
-    const pr=proceeds*take/q,basis=take*l.unit,g=pr-basis,s=l.src==='air'&&l.free?'airdrop':kind==='sell'||kind==='gas'?'trading':'appreciation';
+  for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left),uq=l.uq!=null?l.uq*take/l.q:null;if(uq!=null)l.uq-=uq;l.q-=take;left-=take;
+    const pr=proceeds*take/q,basis=take*l.unit,g=pr-basis;
+    if(uq!=null&&!(l.src==='air'&&l.free)){const pU=ethPx(r.day),y=pr-uq*pU,pp=uq*pU-basis;R.b.yield+=y;R.b.defiprice+=pp;r.realized+=g;r.src.yield=(r.src.yield||0)+y;r.src.defiprice=(r.src.defiprice||0)+pp;r.parts.push({k,q:take,basis,pr,g,s:'lst',from:l.r,kind,y,pp});continue}
+    const s=l.src==='air'&&l.free?'airdrop':kind==='sell'||kind==='gas'?'trading':'appreciation';
     R.b[s]+=g;r.realized+=g;r.src[s]=(r.src[s]||0)+g;r.parts.push({k,q:take,basis,pr,g,s,from:l.r,kind})}
   if(left>1e-12){const pr=proceeds*left/q;r.parts.push({k,q:left,basis:pr,pr,g:0,s:'missing',kind});r.adj.push([k,left]);R.contrib+=pr;R.inflow+=pr;r.missing+=pr}
 }
 const normSym=k=>lc(sym(k)).replace(/[^a-z0-9]/g,'');
+const isEthLike=k=>/^w?eth$/.test(normSym(k));
+const isLST=k=>{const s=normSym(k);return s.endsWith('eth')&&!/^w?eth$/.test(s)&&s.length<=9&&!S.meta[k]?.rcpt};
+const ethPx=d=>{const pk=S.sample?'demo:eth':'coingecko:ethereum';const nat=Object.values(S.meta).find(m=>m.native&&/^eth$/i.test(m.sym||'')&&m.price);return (d==null?(nat?.price||px(pk,today())):px(pk,d))||Object.values(S.meta).find(m=>m.native&&/^eth$/i.test(m.sym||'')&&m.price)?.price||0};
+function moveInto(R,r,pcs,ik,iq,day,outEth){
+  // Moves cost basis from what you gave into what you got. Liquid-staking tokens remember how much ETH went in,
+  // so their growth in ETH terms counts as DeFi yield and the ETH price change counts separately.
+  const tot=pcs.reduce((a,p)=>a+p.q,0);if(!tot||!iq)return;const f=tot/iq;const L=(R.lots[ik]||(R.lots[ik]=[]));
+  if(isEthLike(ik)&&pcs.length&&pcs.every(p=>p.uq!=null)){const U=pcs.reduce((a,p)=>a+p.uq,0);
+    if(U>0){const g=iq/U;for(const p of pcs){const q=p.uq*Math.min(1,g);L.push({q,unit:p.q*p.unit/q,src:p.src,free:p.free,r:p.r||r})}
+      if(iq>U){const pU=ethPx(day),v=(iq-U)*pU;L.push({q:iq-U,unit:pU,src:'yield',free:false,r});R.b.yield+=v;r.income+=v;r.src.yield=(r.src.yield||0)+v;r.lstYield=v;r.lstEth=iq-U}
+      return}}
+  const lst=isLST(ik);
+  for(const p of pcs)L.push({q:p.q/f,unit:p.unit*f,src:p.src,free:p.free,r:p.r||r,uq:lst?(p.uq!=null?p.uq:(outEth?p.q:undefined)):undefined});
+}
 function isWrap(o,i){const a=normSym(o.k),b=normSym(i.k);if(a.length<2||b.length<2||a===b&&o.k===i.k)return false;
   if(!(a.includes(b)||b.includes(a)))return false;const ratio=-o.q/i.q;return ratio>0.5&&ratio<2}
 function carry(R,r,k,q,fmvTotal){const ls=R.lots[k]||(R.lots[k]=[]);const order=ls.filter(l=>l.q>1e-12);
   if(S.method==='lifo')order.reverse();else if(S.method==='hifo')order.sort((a,b)=>b.unit-a.unit);
   let left=q;const out=[];
-  for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left);l.q-=take;left-=take;out.push({q:take,unit:l.unit,src:l.src,free:l.free,r:l.r});r.parts.push({k,q:take,basis:take*l.unit,pr:take*l.unit,g:0,s:'wrap',from:l.r,kind:'wrap'})}
+  for(const l of order){if(left<=1e-12)break;const take=Math.min(l.q,left),uq=l.uq!=null?l.uq*take/l.q:undefined;if(uq!=null)l.uq-=uq;l.q-=take;left-=take;out.push({q:take,unit:l.unit,src:l.src,free:l.free,r:l.r,uq});r.parts.push({k,q:take,basis:take*l.unit,pr:take*l.unit,g:0,s:'wrap',from:l.r,kind:'wrap'})}
   if(left>1e-12){const unit=q>0?fmvTotal/q:0;out.push({q:left,unit,src:'xin',free:false,r});r.adj.push([k,left]);R.contrib+=left*unit;R.inflow+=left*unit;r.missing+=left*unit;r.parts.push({k,q:left,basis:left*unit,pr:left*unit,g:0,s:'missing',kind:'wrap'})}
   return out}
 function convert(R,r,outs,ins,fmv){
+  if(ins.length===1&&outs.length===1){moveInto(R,r,carry(R,r,outs[0].k,-outs[0].q,fmv(outs[0].k,outs[0].q)),ins[0].k,ins[0].q,r.day,isEthLike(outs[0].k));return}
   let B=0,srcs=new Set(),allFree=true;const pcs=[];
   for(const m of outs)for(const pc of carry(R,r,m.k,-m.q,fmv(m.k,m.q))){pcs.push(pc);B+=pc.q*pc.unit;srcs.add(pc.src);if(!pc.free)allFree=false}
   const tin=ins.reduce((a,m)=>a+fmv(m.k,m.q),0);const src=srcs.size===1?[...srcs][0]:'buy';
@@ -520,10 +553,10 @@ function release(R,r,P,m,v){
 }
 function proto(R,id,chain){return R.P[id]||(R.P[id]={id,chain,name:pname(id)||id,inU:0,outU:0,inQ:{},outQ:{},curQ:{},borQ:{},net:0,asset:0,debtU:0,unclaimed:0,items:[],events:[],lots:{},debt:{},claimed:0,yieldV:0,priceV:0,logo:S.projDict[id]?.logo_url||''})}
 function run(){
-  const R={b:{trading:0,appreciation:0,airdrop:0,yield:0,other:0,fees:0,unexplained:0},lots:{},P:{},transit:{},contrib:0,inflow:0,gas:0,bridge:0,slip:0,gasByChain:{},events:[],byId:{},opening:0,rebase:0};
+  const R={b:{trading:0,appreciation:0,airdrop:0,yield:0,defiprice:0,other:0,fees:0,unexplained:0},lots:{},P:{},transit:{},contrib:0,inflow:0,gas:0,bridge:0,slip:0,gasByChain:{},events:[],byId:{},opening:0,rebase:0};
   for(const e of S.events){
     const day=Math.floor(e.ts/DAY),ov=S.over[e.id]||{},type=ov.t||e.auto;
-    const r={e,type,day,realized:0,income:0,gasUsd:0,open:0,src:{},parts:[],adj:[],valIn:0,valOut:0,slip:0,xfer:0,missing:0,pq:[],dq:[],air:type==='airdrop'?(ov.a||S.airMode):null};
+    const r={why:ov.t?'You set this type yourself.':e.why,e,type,day,realized:0,income:0,gasUsd:0,open:0,src:{},parts:[],adj:[],valIn:0,valOut:0,slip:0,xfer:0,missing:0,pq:[],dq:[],air:type==='airdrop'?(ov.a||S.airMode):null};
     const fmv=(k,q)=>Math.abs(q)*hist(k,day);
     if(e.gasQ>0||e.gasUsd>0){const g=e.gasUsd||fmv(e.nk,e.gasQ);r.gasUsd=g;R.b.fees-=g;r.src.fees=-g;R.gas+=g;R.gasByChain[e.chain]=(R.gasByChain[e.chain]||0)+g;if(e.gasQ>0)consume(R,r,e.nk,e.gasQ,g,'gas')}
     const w=type==='fee'?[]:wmoves(e),ins=w.filter(m=>m.q>0),outs=w.filter(m=>m.q<0);
@@ -532,8 +565,8 @@ function run(){
     const lot=(m,unit,src,free=false)=>(R.lots[m.k]||(R.lots[m.k]=[])).push({q:m.q,unit,src,free,r});
     if(type==='swap'&&outs.length===1&&ins.length===1&&isWrap(outs[0],ins[0])){
       // Wrapping / depositing into a receipt token (ETH→weETH, ZK→vZK, USDC→aUSDC): carry the cost basis over, no gain or loss.
-      r.wrap=true;const o=outs[0],i=ins[0],oq=-o.q,f=oq/i.q;
-      for(const pc of carry(R,r,o.k,oq,fmv(o.k,o.q)))(R.lots[i.k]||(R.lots[i.k]=[])).push({q:pc.q/f,unit:pc.unit*f,src:pc.src,free:pc.free,r:pc.r||r});
+      r.wrap=true;const o=outs[0],i=ins[0],oq=-o.q;
+      moveInto(R,r,carry(R,r,o.k,oq,fmv(o.k,o.q)),i.k,i.q,day,isEthLike(o.k));r.why=isLST(i.k)?`Staked ETH by converting it into ${sym(i.k)} (liquid staking, e.g. ether.fi or Lido): a DeFi investment, not a sale. Growth of ${sym(i.k)} in ETH terms counts as DeFi yield.`:isLST(o.k)&&isEthLike(i.k)?`Unstaked ${sym(o.k)} back to ETH. ETH beyond what you staked is DeFi yield; your staked ETH keeps its original cost.`:`Converted ${sym(o.k)} into ${sym(i.k)}, a token for the same asset. No gain or loss here; the cost is carried over.`;
     }else if(type==='swap'||type==='spend'){
       let proceeds=type==='swap'&&r.valIn>0?r.valIn:r.valOut;
       if(type==='swap'&&r.valIn>0&&r.valOut>0&&(r.valIn<.5*r.valOut||r.valIn>2*r.valOut)){
@@ -560,7 +593,7 @@ function run(){
         ins.forEach(m=>{const v=fmv(m.k,m.q);P.outU+=v;const d=P.debt[m.k]||(P.debt[m.k]={q:0,v:0});d.q+=m.q;d.v+=v;lot(m,v/m.q,'xin');r.dq.push([m.k,m.q])});
       }else if(type==='repay'){
         outs.forEach(m=>{const q=-m.q,v=fmv(m.k,m.q);P.inU+=v;consume(R,r,m.k,q,v,'move');const d=P.debt[m.k]||{q:0,v:0},dq=Math.min(q,d.q),bv=d.q?d.v*dq/d.q:0,pv=v*dq/q;
-          const priceG=bv-pv,interest=v-pv;R.b.appreciation+=priceG;P.priceV+=priceG;R.b.yield-=interest;P.yieldV-=interest;r.src.appreciation=(r.src.appreciation||0)+priceG;r.src.yield=(r.src.yield||0)-interest;r.realized+=priceG-interest;
+          const priceG=bv-pv,interest=v-pv;R.b.defiprice+=priceG;P.priceV+=priceG;R.b.yield-=interest;P.yieldV-=interest;r.src.defiprice=(r.src.defiprice||0)+priceG;r.src.yield=(r.src.yield||0)-interest;r.realized+=priceG-interest;
           if(P.debt[m.k]){d.q-=dq;d.v-=bv}r.dq.push([m.k,m.q])});
       }
     }else if(type==='bridge'){
@@ -605,13 +638,13 @@ function run(){
     const keys=new Set([...Object.keys(P.lots),...Object.keys(P.curQ)]);
     for(const k of keys){const ls=(P.lots[k]||[]).filter(l=>l.q>1e-12),L=ls.reduce((a,l)=>a+l.q,0),C=Math.max(0,P.curQ[k]||0),p=cur(k);
       if(L>0){const frac=Math.min(1,C/L);
-        for(const l of ls){const q=l.q*frac,g=q*p-q*l.unit,s=l.src==='air'&&l.free?'airdrop':'appreciation';R.b[s]+=g;l.r.open+=g;l.r.src[s]=(l.r.src[s]||0)+g;if(s==='appreciation')P.priceV+=g;
+        for(const l of ls){const q=l.q*frac,g=q*p-q*l.unit,s=l.src==='air'&&l.free?'airdrop':'defiprice';R.b[s]+=g;l.r.open+=g;l.r.src[s]=(l.r.src[s]||0)+g;if(s==='defiprice')P.priceV+=g;
           const lost=l.q*(1-frac)*l.unit;if(lost>0){R.b.yield-=lost;P.yieldV-=lost}}
         if(C>L){const v=(C-L)*p;R.b.yield+=v;P.yieldV+=v}}
       else if(C>0){const v=C*p;R.b.yield+=v;P.yieldV+=v}}
     // open loans: price change on what you owe, plus interest
     for(const [k,D] of Object.entries(P.borQ)){const p=cur(k),d=P.debt[k];
-      if(d&&d.q>0){const g=d.v-d.q*p,int=Math.max(0,D-d.q)*p;R.b.appreciation+=g;P.priceV+=g;R.b.yield-=int;P.yieldV-=int}
+      if(d&&d.q>0){const g=d.v-d.q*p,int=Math.max(0,D-d.q)*p;R.b.defiprice+=g;P.priceV+=g;R.b.yield-=int;P.yieldV-=int}
       else{R.contrib-=D*p;R.opening-=D*p}}
     P.pnl=P.yieldV+P.priceV;P.earned={};
     for(const k of keys){const e=(P.curQ[k]||0)+(P.outQ[k]||0)-(P.inQ[k]||0);if(Math.abs(e)>1e-12)P.earned[k]=e}
@@ -626,7 +659,9 @@ function run(){
     const aq=actual[k]||0,diff=aq-eq;
     // unrealized on lots the engine believes are held, capped at what is actually held
     const scale=eq>0?Math.min(1,aq/eq):0;
-    for(const l of ls){const q=l.q*scale,g=q*p-q*l.unit,s=l.src==='air'&&l.free?'airdrop':'appreciation';R.b[s]+=g;l.r.open+=g;l.r.src[s]=(l.r.src[s]||0)+g}
+    for(const l of ls){const q=l.q*scale,g=q*p-q*l.unit;
+      if(l.uq!=null&&!(l.src==='air'&&l.free)){const pU=ethPx(),u=l.uq*scale,y=q*p-u*pU,pp=u*pU-q*l.unit;R.b.yield+=y;R.b.defiprice+=pp;R.lstOpen=(R.lstOpen||0)+y+pp;R.lstY=(R.lstY||0)+y;l.r.open+=g;l.r.src.yield=(l.r.src.yield||0)+y;l.r.src.defiprice=(l.r.src.defiprice||0)+pp;continue}
+      const s=l.src==='air'&&l.free?'airdrop':'appreciation';R.b[s]+=g;l.r.open+=g;l.r.src[s]=(l.r.src[s]||0)+g}
     let basis=eb*scale;
     if(diff*p>0.5){const m=S.meta[k]||{};
       if(YIELD_TOK.test(m.sym||'')){R.b.yield+=diff*p;R.rebase+=diff*p}
@@ -673,19 +708,23 @@ function render(){
   const pct=R.inflow>0?R.total/R.inflow*100:0;
   $('#headline').textContent=(R.total>=0?`You're up ${usd(R.total)}`:`You're down ${usd(-R.total)}`)+(R.inflow>0?` (${pct>=0?'+':''}${pct.toFixed(1)}%)`:'');
   $('#subline').textContent=`Worth ${usd(R.value)} now against ${usd(R.contrib)} put in, across ${S.chainVals.length||new Set(R.events.map(r=>r.e.chain)).size} chains${first?` since ${fdate(first.e.ts)}`:''}${S.truncated?' (older history not read)':''}. ${S.method.toUpperCase()} cost basis; airdrops counted ${S.airMode==='free'?'as free':'at their price on arrival'}.`;
-  const tradeP=R.b.trading+R.b.appreciation-R.defi.price,fees=-R.b.fees;
-  const K=[['Total profit / loss',usd(R.total,1),cls(R.total),R.inflow>0?`${pct>=0?'+':''}${pct.toFixed(1)}% on money put in`:''],['Net worth now',usd(R.value),'',`wallet ${usd(R.walletVal)} · DeFi ${usd(R.defi.net)}`],['Money put in',usd(R.contrib),'','sent in minus sent out'],['Trades & prices',usd(tradeP,1),cls(tradeP),'wallet tokens'],['DeFi',usd(R.defi.pnl+R.rebase,1),cls(R.defi.pnl+R.rebase),`yield ${usd(R.defi.yield+R.rebase,1)}`],['Fees paid',usd(fees),'dn',`gas ${usd(R.gas)} · bridges ${usd(Math.max(0,R.bridge))}`]];
+  const tradeP=R.b.trading+R.b.appreciation,fees=-R.b.fees;
+  const K=[['Total profit / loss',usd(R.total,1),cls(R.total),R.inflow>0?`${pct>=0?'+':''}${pct.toFixed(1)}% on money put in`:''],['Net worth now',usd(R.value),'',`wallet ${usd(R.walletVal)} · DeFi ${usd(R.defi.net)}`],['Money put in',usd(R.contrib),'','sent in minus sent out'],['Trades & prices',usd(tradeP,1),cls(tradeP),'wallet tokens'],['DeFi',usd(R.b.yield+R.b.defiprice,1),cls(R.b.yield+R.b.defiprice),S.defiView==='net'?'yield + price change':`yield ${usd(R.b.yield,1)} · price ${usd(R.b.defiprice,1)}`],['Fees paid',usd(fees),'dn',`gas ${usd(R.gas)} · bridges ${usd(Math.max(0,R.bridge))}`]];
   $('#kpis').innerHTML=K.map(([l,v,c,s])=>`<div class="k"><span>${l}</span><b class="${c}">${v}</b><small>${esc(s)}</small></div>`).join('');
   renderSources();renderFees();renderDefi();renderTable();renderHold();drawChart();
 }
 function renderSources(){
-  const R=S.res,max=Math.max(1,...Object.values(R.b).map(Math.abs));
-  $('#sources').innerHTML=Object.entries(SRC).filter(([k])=>k!=='unexplained'||Math.abs(R.b[k])>=1).map(([k,[l,sub]])=>{const v=R.b[k],w=Math.abs(v)/max*50;
-    return`<button class="srow" data-s="${k}" aria-pressed="${S.src===k}"><span class="lab">${l}<small>${sub}</small></span><span class="bar"><i style="background:var(--c-${k});width:${w}%;${v>=0?'left:50%':'right:50%'}"></i></span><span class="num ${cls(v)}" style="font-weight:600">${usd(v,1)}</span></button>`}).join('');
-  const notes={yield:`${usd(R.defi.yield,1)} from protocols (see the DeFi table)${R.rebase?`, ${usd(R.rebase,1)} from rebasing tokens such as stETH and aTokens`:''}.`,appreciation:`${usd(R.b.appreciation-R.defi.price,1)} on wallet tokens, ${usd(R.defi.price,1)} from price moves while tokens sat in DeFi.`,unexplained:`${usd(R.b.unexplained,1)} the history can't account for: tokens without a price on the day, positions opened before the history that was read, or contracts that weren't recognised.${S.truncated?' Reading further back usually shrinks it.':''}`,fees:`Gas ${usd(R.gas)} and bridge costs ${usd(Math.max(0,R.bridge))}. Swap costs (${usd(Math.max(0,R.slip))}) are already inside Trading.`};
+  const R=S.res,b={...R.b};if(S.defiView==='net'){b.defi=b.yield+b.defiprice}
+  const keys=['trading','appreciation','airdrop',...(S.defiView==='net'?['defi']:['yield','defiprice']),'other','fees','unexplained'];
+  const max=Math.max(1,...keys.map(k=>Math.abs(b[k]||0)));
+  $('#sources').innerHTML=keys.filter(k=>k!=='unexplained'||Math.abs(b[k])>=1).map(k=>{const [l,sub]=SRC[k],v=b[k]||0,w=Math.abs(v)/max*50,col=k==='defi'?'yield':k==='defiprice'?'appreciation':k;
+    return`<button class="srow" data-s="${k}" aria-pressed="${S.src===k}"><span class="lab">${l}<small>${sub}</small></span><span class="bar"><i style="background:var(--c-${col});${k==='defiprice'?'opacity:.6;':''}width:${w}%;${v>=0?'left:50%':'right:50%'}"></i></span><span class="num ${cls(v)}" style="font-weight:600">${usd(v,1)}</span></button>`}).join('');
+  const notes={yield:`Extra tokens your deposits earned (interest, LP fees, staking rewards incl. eETH/stETH growth), valued in dollars.${R.rebase?` Includes ${usd(R.rebase,1)} of rebasing growth.`:''}`,defiprice:'How the dollar value of what you deposited changed versus what you paid for it, e.g. ETH you staked falling in price.',defi:`Yield ${usd(b.yield,1)} plus price change on deposits ${usd(b.defiprice,1)}.`,appreciation:'Price change on tokens in your wallet (sold by sending away, or still held) versus what you paid for each lot.',trading:'For every sale or swap: what you got, minus what you paid for the exact units you sold (lot by lot).',airdrop:'Free tokens like ZKsync or Scroll. Change how they count below.',unexplained:`${usd(b.unexplained,1)} the history can't account for: tokens without a price on the day, or contracts that weren't recognised.`,fees:`Gas ${usd(R.gas)} and bridge costs ${usd(Math.max(0,R.bridge))}. Swap costs (${usd(Math.max(0,R.slip))}) are already inside Trading.`};
   const n=$('#srcNote');n.style.display=S.src&&notes[S.src]?'block':'none';n.textContent=S.src?notes[S.src]||'':'';
-  $$('#airMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===S.airMode));
-  $('#airNote').textContent=S.airMode==='free'?'Everything an airdrop is worth, sold or still held, counts as airdrop profit.':'The value on the day it arrived counts as airdrop income. Later price moves count as trading or appreciation.';
+  $$('#airMode button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.a===S.airMode));
+  $$('.dv button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.dv===S.defiView));
+  $$('.dvNote').forEach(x=>x.textContent=S.defiView==='net'?'Each DeFi investment shows one number: what you gained or lost overall, yield and price change together.':'Yield (extra tokens earned) is shown apart from the change in value of what you deposited, so a falling ETH price doesn\'t hide the yield.');
+  $('#airNote').textContent=S.airMode==='free'?'Everything an airdrop is worth, sold or still held, counts as airdrop profit.':'The value on the day it arrived counts as airdrop income. Later price moves count as trading or price change.';
   $('#method').value=S.method;
 }
 function renderFees(){
@@ -701,8 +740,9 @@ function renderFees(){
 let openP=null;
 function tokList(L,chain){return(L||[]).map(t=>`${qty(t.amount)} ${esc(t.optimized_symbol||t.symbol)} <span class="mut">${usd(t.amount*(t.price||cur((t.chain||chain)+':'+t.id)))}</span>`).join('<br>')||'—'}
 function renderDefi(){
+  $('#ptbl').dataset.view=S.defiView;
   const R=S.res,L=Object.values(R.P).sort((a,b)=>(b.net-a.net)||(Math.abs(b.pnl)-Math.abs(a.pnl)));
-  $('#defiHl').innerHTML=`<span>In DeFi now <b>${usd(R.defi.net)}</b></span><span>DeFi P&amp;L <b class="${cls(R.defi.pnl)}">${usd(R.defi.pnl,1)}</b></span><span>of which yield <b class="${cls(R.defi.yield)}">${usd(R.defi.yield,1)}</b></span><span>price moves <b class="${cls(R.defi.price)}">${usd(R.defi.price,1)}</b></span>${R.rebase?`<span>rebasing tokens <b class="up">${usd(R.rebase,1)}</b></span>`:''}`;
+  const ly=R.lstY||0,lo=R.lstOpen||0;$('#defiHl').innerHTML=`<span>In DeFi now <b>${usd(R.defi.net)}</b></span><span>DeFi total <b class="${cls(R.b.yield+R.b.defiprice)}">${usd(R.b.yield+R.b.defiprice,1)}</b></span>`+(S.defiView==='net'?'':`<span>yield <b class="${cls(R.b.yield)}">${usd(R.b.yield,1)}</b></span><span>price change on deposits <b class="${cls(R.b.defiprice)}">${usd(R.b.defiprice,1)}</b></span>`)+(lo?`<span>staked ETH tokens held (eETH, stETH…) <b class="${cls(lo)}">${usd(lo,1)}</b></span>`:'');
   $('#ptbl tbody').innerHTML=L.length?L.map(P=>{const types=[...new Set(P.items.map(i=>i.name))];const roi=P.inU>0?P.pnl/P.inU*100:0;
     const row=`<tr class="pr" data-p="${esc(P.id)}" tabindex="0" aria-expanded="${openP===P.id}"><td><b>${esc(P.name)}</b> <small class="mut">${esc(cname(P.chain))}</small><br>${types.map(t=>`<span class="ptag">${esc(t)}</span>`).join('')}${P.net===0&&!P.items.length?'<span class="ptag">closed</span>':''}${P.opening?`<span class="ptag">${S.truncated?'opened before history':'deposits not detected'}</span>`:''}${P.partial?'<span class="ptag">started before history</span>':''}${P.health?`<span class="ptag">health ${P.health.toFixed(2)}</span>`:''}</td>
     <td class="num">${usd(P.net)}</td><td class="num">${usd(P.inU)}</td><td class="num">${usd(P.outU)}</td><td class="num ${cls(P.pnl)}" style="font-weight:600">${P.opening||P.partial?'—':usd(P.pnl,1)}${P.inU>0&&!P.opening&&!P.partial?`<br><small>${roi>=0?'+':''}${roi.toFixed(1)}%</small>`:''}</td><td class="num ${cls(P.yieldV)}">${usd(P.yieldV,1)}</td><td class="num ${cls(P.priceV)}">${usd(P.priceV,1)}</td><td class="num">${P.unclaimed?usd(P.unclaimed):'—'}</td></tr>`;
@@ -714,13 +754,23 @@ function renderDefi(){
 function moveText(r){const ms=r.e.moves.filter(m=>!S.hideU||hist(m.k,r.day)>0||cur(m.k)>0);const o=ms.filter(m=>m.q<0),i=ms.filter(m=>m.q>0);
   const f=m=>`${qty(m.q)} ${esc(sym(m.k))}`;const parts=[];if(o.length)parts.push(`<span class="o">${o.map(f).join(' + ')}</span>`);if(i.length)parts.push(i.map(f).join(' + '));
   return(parts.join(' → ')||'<span class="mut">contract call</span>')+(r.e.proj?` <small class="mut">· ${esc(pname(r.e.proj))}</small>`:'')}
+function detail(r){
+  const sold=r.parts.filter(p=>p.kind==='sell'||p.kind==='move'||p.kind==='defi'),cost=sold.reduce((a,p)=>a+p.basis,0),got=sold.reduce((a,p)=>a+p.pr,0);
+  let t='';
+  if(r.type==='swap'&&r.wrap)t='Same asset in another form: no gain or loss, cost carried over';
+  else if((r.type==='swap'||r.type==='spend')&&sold.length)t=`Sold for ${usd(got)} · you had paid ${usd(cost)} → <span class="${cls(got-cost)}">${usd(got-cost,1)}</span>`;
+  else if(r.lstYield)t=`Got back ${qty(r.lstEth)} ETH more than you staked = <span class="up">${usd(r.lstYield,1)}</span> yield`;
+  else if(r.type==='withdraw'&&r.income)t=`Your deposit came back at its original cost, plus <span class="up">${usd(r.income,1)}</span> yield`;
+  else if(r.type==='xout'&&sold.length)t=`Taken out: worth ${usd(got)} · you had paid ${usd(cost)}`;
+  return`<br><small class="mut">${t?t+'. ':''}${esc(r.why||r.e.why||'')}</small>`;
+}
 function visible(){
   let L=S.res.events;
   if(S.hideU)L=L.filter(r=>!r.e.scam&&(r.e.mine||r.valIn+r.valOut>0.01||r.e.moves.some(m=>cur(m.k)>0)));
   if(S.ftype!=='all')L=L.filter(r=>r.type===S.ftype);
   if(S.fchain!=='all')L=L.filter(r=>r.e.chain===S.fchain);
   if(S.proj)L=L.filter(r=>r.e.proj===S.proj);
-  if(S.src==='yield')L=L.filter(r=>['deposit','withdraw','yield','borrow','repay'].includes(r.type)||Math.abs(r.src.yield||0)>=.005);
+  if(S.src==='yield'||S.src==='defi'||S.src==='defiprice')L=L.filter(r=>['deposit','withdraw','yield','borrow','repay'].includes(r.type)||Math.abs(r.src.yield||0)>=.005||Math.abs(r.src.defiprice||0)>=.005||r.wrap);
   else if(S.src==='fees')L=L.filter(r=>r.gasUsd>0||r.type==='bridge');
   else if(S.src==='unexplained')L=L.filter(r=>r.missing>0||r.parts.some(p=>p.s==='missing')||(r.valIn+r.valOut===0&&r.e.moves.length));
   else if(S.src)L=L.filter(r=>Math.abs(r.src[S.src]||0)>=.005);
@@ -733,8 +783,8 @@ function renderTable(){
   $('#chipRow').innerHTML=(S.src?`<span class="chip">Showing ${SRC[S.src][0].toLowerCase()} · ${L.length} transactions<button data-clr="src" aria-label="Clear source filter">✕</button></span>`:'')+(S.proj?`<span class="chip">Protocol: ${esc(pname(S.proj))}<button data-clr="proj" aria-label="Clear protocol filter">✕</button></span>`:'');
   $$('#tbl th button').forEach(b=>{if(b.dataset.k===S.sort.k)b.setAttribute('aria-sort',S.sort.d>0?'ascending':'descending');else b.removeAttribute('aria-sort')});
   $('#tbl tbody').innerHTML=show.length?show.map(r=>`<tr data-open="${esc(r.e.id)}" tabindex="0"><td class="num" style="text-align:left">${fdate(r.e.ts)}<br><small class="mut">${esc(cname(r.e.chain))}</small></td>
-    <td><span class="tag"><i style="background:var(${TCOL[r.type]})"></i>${TYPES[r.type]}</span>${S.over[r.e.id]?.t?' <small class="mut">edited</small>':''}</td>
-    <td class="mv">${moveText(r)}</td><td class="num">${usd(Math.max(r.valIn,r.valOut))}</td><td class="num mut">${r.gasUsd?usd(r.gasUsd):'—'}</td>
+    <td><span class="tag"><i style="background:var(${TCOL[r.type]})"></i>${r.wrap&&isLST(wmoves(r.e).find(m=>m.q>0)?.k||'')?'DeFi staking':TYPES[r.type]}</span>${S.over[r.e.id]?.t?' <small class="mut">your fix</small>':''}</td>
+    <td class="mv">${moveText(r)}${detail(r)}</td><td class="num">${usd(Math.max(r.valIn,r.valOut))}</td><td class="num mut">${r.gasUsd?usd(r.gasUsd):'—'}</td>
     <td class="num ${cls(r.pnl)}">${usd(r.pnl,1)}</td><td class="num ${cls(r.open)}">${Math.abs(r.open)>=.005?usd(r.open,1):'—'}</td><td class="num ${cls(r.tot)}" style="font-weight:600">${usd(r.tot,1)}</td></tr>`).join(''):'<tr><td colspan="8" class="mut" style="padding:24px 6px">No transactions match.</td></tr>';
   $('#more').hidden=L.length<=S.shown;$('#more').textContent=`Show more (${L.length-S.shown} left)`;
 }
@@ -782,11 +832,12 @@ function explorer(e){if(S.sample)return'';return EXPL[e.chain]?`https://${EXPL[e
 function openDrawer(id){
   const r=S.res.byId[id];if(!r)return;const e=r.e,ov=S.over[e.id]||{};lastFocus=document.activeElement;
   const srcRows=Object.entries(r.src).filter(([,v])=>Math.abs(v)>=.005).map(([k,v])=>`<div class="fl"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c-${k});margin-right:8px"></i>${SRC[k][0]}</span><b class="num ${cls(v)}">${usd(v,1)}</b></div>`).join('')||'<p class="mut">No profit or loss from this one on its own.</p>';
-  const parts=r.parts.map(p=>`<tr><td>${qty(p.q)} ${esc(sym(p.k))}${p.kind==='gas'?' <small class="mut">gas</small>':''}</td><td class="num">${usd(p.basis)}</td><td class="num">${usd(p.pr)}</td><td class="num ${cls(p.g)}">${p.s==='missing'?'<small class="mut">no history</small>':p.s==='principal'?'<small class="mut">your deposit back</small>':p.s==='wrap'?'<small class="mut">basis carried</small>':usd(p.g,1)}</td><td>${p.from?`<button class="linkbtn" data-open="${esc(p.from.e.id)}">${fdate(p.from.e.ts)}</button>`:'—'}</td></tr>`).join('');
+  const parts=r.parts.map(p=>`<tr><td>${qty(p.q)} ${esc(sym(p.k))}${p.kind==='gas'?' <small class="mut">gas</small>':''}</td><td class="num">${usd(p.basis)}</td><td class="num">${usd(p.pr)}</td><td class="num ${cls(p.g)}">${p.s==='lst'?`<small>yield ${usd(p.y,1)}, price ${usd(p.pp,1)}</small>`:p.s==='missing'?'<small class="mut">no history</small>':p.s==='principal'?'<small class="mut">your deposit back</small>':p.s==='wrap'?'<small class="mut">basis carried</small>':usd(p.g,1)}</td><td>${p.from?`<button class="linkbtn" data-open="${esc(p.from.e.id)}">${fdate(p.from.e.ts)}</button>`:'—'}</td></tr>`).join('');
   const P=e.proj&&S.res.P[e.proj];const link=explorer(e);
   $('#drawer').innerHTML=`<button class="x" id="dClose" aria-label="Close">✕</button><span class="tag"><i style="background:var(${TCOL[r.type]})"></i>${TYPES[r.type]}</span>
   <h3 id="dTitle" class="${cls(r.tot)}">${usd(r.tot,1)}</h3><p class="mut" style="margin:0">${fdate(e.ts)} · ${esc(cname(e.chain))}${e.rawName?' · '+esc(e.rawName):''}${e.proj?' · '+esc(pname(e.proj)):''}</p>
   <p style="margin:8px 0 0">${S.sample?'<small class="mut">Sample transaction</small>':link?`<a href="${esc(link)}" target="_blank" rel="noopener" style="color:var(--slate)">View transaction ↗</a> <small class="mut">${esc(e.hash.slice(0,10))}…</small>`:''}</p>
+  <div class="dsec"><b>Why it's counted this way</b><div>${esc(r.why||e.why||'')}</div>${detail(r).replace('<br>','')}</div>
   <div class="dsec"><b>Movements</b><div class="mv">${moveText(r)}</div>${e.moves.some(m=>S.meta[m.k].rcpt)?'<p class="note">Receipt tokens (aTokens, LP tokens) are left out; DeBank counts them inside the protocol position.</p>':''}</div>
   ${P?`<div class="dsec"><b>Protocol</b><div class="fl"><span>${esc(P.name)} P&amp;L so far</span><b class="num ${cls(P.pnl)}">${usd(P.pnl,1)}</b></div><button class="linkbtn" data-goproto="${esc(P.id)}">Open in the DeFi table</button></div>`:''}
   <div class="dsec"><b>Where this money came from</b>${srcRows}</div>
@@ -900,9 +951,10 @@ $('#status').addEventListener('click',async ev=>{if(ev.target.id==='moreHist'){e
 $('#view').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.view=b.dataset.v;$$('#view button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()};
 $('#range').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.range=b.dataset.r;$$('#range button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()};
 $('#airMode').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.airMode=b.dataset.a;store.set('pnl-air',S.airMode);render()};
+document.addEventListener('click',ev=>{const b=ev.target.closest('.dv button');if(!b)return;S.defiView=b.dataset.dv;store.set('pnl-defiview',S.defiView);if(['yield','defiprice','defi'].includes(S.src))S.src=null;render()});
 $('#method').onchange=ev=>{S.method=ev.target.value;store.set('pnl-method',S.method);render()};
-$('#sources').onclick=ev=>{const b=ev.target.closest('.srow');if(!b)return;S.src=S.src===b.dataset.s?null:b.dataset.s;S.sort=S.src&&!['yield','fees','unexplained'].includes(S.src)?{k:'src',d:-1}:{k:'ts',d:-1};S.shown=60;renderSources();renderTable();drawChart();
-  if(S.src==='yield')$('#defi').scrollIntoView({behavior:'smooth'});else if(S.src&&S.src!=='unexplained')$('#hist').scrollIntoView({behavior:'smooth'})};
+$('#sources').onclick=ev=>{const b=ev.target.closest('.srow');if(!b)return;S.src=S.src===b.dataset.s?null:b.dataset.s;S.sort=S.src&&!['yield','defi','defiprice','fees','unexplained'].includes(S.src)?{k:'src',d:-1}:{k:'ts',d:-1};S.shown=60;renderSources();renderTable();drawChart();
+  if(['yield','defi','defiprice'].includes(S.src))$('#defi').scrollIntoView({behavior:'smooth'});else if(S.src&&S.src!=='unexplained')$('#hist').scrollIntoView({behavior:'smooth'})};
 $('#chipRow').onclick=ev=>{const c=ev.target.dataset.clr;if(!c)return;S[c]=null;S.sort={k:'ts',d:-1};renderSources();renderTable();drawChart()};
 $('#ptbl').onclick=ev=>{const pj=ev.target.closest('[data-proj]');if(pj){S.proj=pj.dataset.proj;S.shown=60;renderTable();drawChart();$('#hist').scrollIntoView({behavior:'smooth'});return}
   const tr=ev.target.closest('tr.pr');if(tr){openP=openP===tr.dataset.p?null:tr.dataset.p;renderDefi()}};
