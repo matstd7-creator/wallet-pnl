@@ -290,14 +290,18 @@ async function loadZerion(id){
     if(c?.pos){pos=c.pos;S.posNote=`Zerion's DeFi-position service didn't answer, so DeFi positions are from your last load (${new Date(c.t).toLocaleString()}).`}
     else if(err.limit)throw err;
     else{status('Zerion\'s DeFi-position service isn\'t answering; loading wallet balances only…');pos=await zr(`wallets/${id}/positions/`,{currency:'usd','filter[trash]':'only_non_trash'});S.posNote='Zerion\'s DeFi-position service didn\'t answer, so open DeFi positions are missing from this result. Try again in a few minutes.'}}
-  S.tokens=[];S.rcpt=new Set();const P={},cv={};let total=0;
+  const pp=parsePositions(pos);S.tokens=pp.tokens;S.protos=pp.protos;
+  S.total=pp.total;S.chainVals=Object.entries(pp.cv).filter(([,v])=>v>0.5).map(([c,v])=>({id:c,name:cname(c),usd_value:v})).sort((a,b)=>b.usd_value-a.usd_value);
+}
+function parsePositions(pos){
+  const tokens=[];S.rcpt=S.rcpt||new Set();const P={},cv={};let total=0;
   for(const d of pos?.data||[]){const a=d.attributes||{};if(a.flags&&a.flags.displayable===false)continue;
     const chain=d.relationships?.chain?.data?.id;if(!chain)continue;const fi=a.fungible_info||{};const tid=zImpl(fi,chain);
     const v=Math.abs(a.value||0),q=Math.abs(a.quantity?.float||0);
     const tok={id:tid,chain,symbol:fi.symbol,optimized_symbol:fi.symbol,price:a.price||0,amount:q,is_wallet:true,is_core:!!fi.flags?.verified,is_verified:!!fi.flags?.verified};
     if(a.receipt?.address)S.rcpt.add(chain+':'+lc(a.receipt.address));
     const sign=a.position_type==='loan'?-1:1;total+=sign*v;cv[chain]=(cv[chain]||0)+sign*v;
-    if(a.position_type==='wallet'||!a.position_type){S.tokens.push(tok);continue}
+    if(a.position_type==='wallet'||!a.position_type){tokens.push(tok);continue}
     const dapp=d.relationships?.dapp?.data?.id||lc(a.protocol||'other').replace(/\W+/g,'-');const pid=chain+':'+dapp;
     const p=P[pid]||(P[pid]={id:pid,chain,name:a.application_metadata?.name||a.protocol||dapp,site_url:a.application_metadata?.url||'',_items:{}});
     const gk=a.group_id||(a.protocol_module||a.position_type)+':'+(a.name||'');
@@ -306,8 +310,7 @@ async function loadZerion(id){
     else if(a.position_type==='reward'){it.detail.reward_token_list.push(tok);it.stats.asset_usd_value+=v}
     else{it.detail.supply_token_list.push(tok);it.stats.asset_usd_value+=v}
     it.stats.net_usd_value=it.stats.asset_usd_value-it.stats.debt_usd_value;if(a.health_factor)it.detail.health_rate=a.health_factor}
-  S.protos=Object.values(P).map(({_items,...p})=>({...p,portfolio_item_list:Object.values(_items)}));
-  S.total=total;S.chainVals=Object.entries(cv).filter(([,v])=>v>0.5).map(([c,v])=>({id:c,name:cname(c),usd_value:v})).sort((a,b)=>b.usd_value-a.usd_value);
+  return{tokens,total,cv,protos:Object.values(P).map(({_items,...p})=>({...p,portfolio_item_list:Object.values(_items)}))};
 }
 function zToHist(t){
   const a=t.attributes||{},chain=t.relationships?.chain?.data?.id,dapp=t.relationships?.dapp?.data?.id,op=a.operation_type||'';
@@ -360,7 +363,10 @@ async function loadDirect(id){
         S.tokens.push({chain:c,id:ta,symbol:tk.symbol,price:pr,amount:amt,is_wallet:true,is_core:pr>0,is_verified:pr>0})}
     }catch(e){S.skipped.push(n)}
     done++;prog(.15+.1*done/Math.max(1,active.length))});
-  // prices for held tokens the explorer didn't price come from DefiLlama later
+  // Explorers don't report open DeFi positions: reuse the last positions Zerion gave this browser, if any (dated)
+  let c=null;try{c=JSON.parse(localStorage.getItem('pnl-pos-'+id)||'null')}catch(e){}
+  if(c?.pos){const pp=parsePositions(c.pos);S.protos=pp.protos;S.posNote=`Open DeFi positions are from your last Zerion load (${new Date(c.t).toLocaleString()}); explorers don't report them.`}
+  else S.posNote='Open DeFi positions (lending, LPs, Polymarket and similar) are not included: explorers don\'t report them, so net worth may be understated.';
   S.direct=true;
 }
 async function readHistoryDirect(pages){
@@ -424,7 +430,7 @@ async function load(addr){
   const id=lc(addr);S.addr=id;if(!S.sample){document.body.classList.add('empty');S.res=null}S.over=store.get('pnl-over-'+id,{});S.meta={};S.events=[];S.prices={};reqDone=0;
   try{
     if(!S.sample)await detectSource();
-    S.txPx=[];S.rcptCand=new Set();S.zNext=null;S.zCacheTried=false;S.fromCache=null;S.limitNote='';S.n429=0;S.direct=false;
+    S.txPx=[];S.rcptCand=new Set();S.zNext=null;S.zCacheTried=false;S.fromCache=null;S.limitNote='';S.posNote='';S.n429=0;S.direct=false;
     const rb=!S.sample&&S.source==='rabby',zer=!S.sample&&S.source==='zerion';
     const dir=!S.sample&&S.source==='chain';
     if(dir){await loadDirect(id)}else if(zer){await loadZerion(id)}else{
@@ -502,7 +508,7 @@ async function loadPrices(){
       for(const [k,v] of Object.entries(j.coins||{})){const m=S.prices[lc(k)]||(S.prices[lc(k)]={});for(const p of v.prices||[])m[Math.floor(p.timestamp/DAY)]=p.price}}}
 }
 async function finishLoad(){
-  if(S.direct&&!S.sample){const cv={};S.total=0;for(const t of S.tokens){const v=t.amount*(t.price||S.meta[t.chain+':'+t.id]?.price||0);S.total+=v;cv[t.chain]=(cv[t.chain]||0)+v}S.chainVals=Object.entries(cv).filter(([,v])=>v>0.5).map(([c,v])=>({id:c,name:cname(c),usd_value:v})).sort((a,b)=>b.usd_value-a.usd_value)}
+  if(S.direct&&!S.sample){const cv={};S.total=0;for(const p of S.protos)for(const it of p.portfolio_item_list||[]){const v=it.stats?.net_usd_value||0;S.total+=v;cv[p.chain]=(cv[p.chain]||0)+v}for(const t of S.tokens){const v=t.amount*(t.price||S.meta[t.chain+':'+t.id]?.price||0);S.total+=v;cv[t.chain]=(cv[t.chain]||0)+v}S.chainVals=Object.entries(cv).filter(([,v])=>v>0.5).map(([c,v])=>({id:c,name:cname(c),usd_value:v})).sort((a,b)=>b.usd_value-a.usd_value)}
   if(S.source==='zerion'&&!S.sample)markReceipts();
   normalize();
   if(!S.events.length&&!S.total){prog(null);document.body.classList.add('empty');status('No activity or balances found for this address.',true);return}
@@ -511,7 +517,7 @@ async function finishLoad(){
   S.src=null;S.proj=null;S.shown=60;render();
   if(S.limitNote&&!S.sample)S.limitNote+=' <button class="linkbtn" id="goDirect">Read the blockchains directly instead</button>';
   const pn=(S.posNote||S.limitNote)?` <b>Note:</b> ${[S.limitNote,esc(S.posNote||'')].filter(Boolean).join(' ')}`:'';
-  const dm=S.direct&&!S.sample?` Read directly from ${S.activeChains.length} chain explorers, no credits used.${S.skipped?.length?` Couldn't reach: ${esc([...new Set(S.skipped)].slice(0,8).join(', '))}.`:''} Not readable this way (their explorers need a key or block automated reads): ${NO_DIRECT}. Open DeFi positions aren't reported by explorers; deposits are tracked through your receipt tokens.`:'';
+  const dm=S.direct&&!S.sample?` Read directly from ${S.activeChains.length} chain explorers, no credits used.${S.skipped?.length?` Couldn't reach: ${esc([...new Set(S.skipped)].slice(0,8).join(', '))}.`:''} Not readable this way (their explorers need a key or block automated reads): ${NO_DIRECT}. `:'';
   const fc=S.fromCache!=null?` (${S.fromCache} new since your last visit; older ones from this browser's saved copy)`:'';
   status(S.sample?'<b>Sample wallet.</b> Made-up activity on Ethereum, Arbitrum, zkSync, Linea, Scroll, Cronos and Base to show how it works. Paste an address or connect a wallet for your own.':`Loaded <b>${S.events.length}</b> transactions${fc} across <b>${S.chainVals.length}</b> chains${S.truncated?' · older history not read yet <button class="linkbtn" id="moreHist">read further back</button>':''}.${pn}${dm}`,!!(S.posNote||S.limitNote));
 }
