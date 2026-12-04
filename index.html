@@ -25,10 +25,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 .fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .note{font-size:13px;color:var(--mut)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+body.empty .res{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-</head><body>
+</head><body class="empty">
 
 <style>
 .top{border-bottom:1px solid var(--line)}
@@ -47,16 +48,15 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 </style>
 <header class="band top"><div class="wrap">
   <div class="tab">Wallet P&amp;L</div>
-  <h1 id="headline">Reading the wallet…</h1>
-  <p class="sub" id="subline">Am I up or down? Every chain, every trade, airdrop and DeFi position, with fees counted.</p>
+  <h1 id="headline">Are you up or down?</h1>
+  <p class="sub" id="subline">Paste a wallet address or connect your wallet. You'll see your real profit or loss across every chain, every trade, airdrop and DeFi position, with fees counted.</p>
   <form id="f" class="load" autocomplete="off">
     <input id="addr" aria-label="Wallet address" placeholder="Paste a wallet address (0x…)" spellcheck="false">
     <button type="submit" class="pri">Analyze</button>
     <button type="button" id="connect">Connect wallet</button>
-    <button type="button" id="demoBtn">Sample wallet</button>
   </form>
   <div class="opts1"><label>History to read <select id="depth"><option value="25">Quick: ~500 transactions</option><option value="100" selected>Normal: ~2,000</option><option value="500">Deep: up to 10,000 (slow)</option></select></label><span id="chainsSeen"></span></div>
-  <div id="passRow"><input id="pass" type="password" placeholder="App password" aria-label="App password"><button type="button" id="passGo">Unlock</button></div>
+  <div id="passRow"><input id="pass" type="password" placeholder="Site password" aria-label="Site password" autocomplete="current-password"><button type="button" id="passGo">Unlock</button></div>
   <p id="status" class="status" role="status"></p><div class="prog" id="prog"><i></i></div>
 </div></header>
 
@@ -68,7 +68,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 .k small{font-size:13px;color:var(--mut)}
 @media(max-width:600px){.k{border:0;border-bottom:1px solid var(--line);margin:0;padding:10px 0}}
 </style>
-<section class="band kpis"><div class="wrap kgrid" id="kpis"></div></section>
+<section class="band kpis res"><div class="wrap kgrid" id="kpis"></div></section>
 
 <style>
 .chead{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:14px}
@@ -78,7 +78,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 #tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
 #chart .mk{cursor:pointer}#chart .mk:hover{stroke-width:3}#chart text{font:12px Inter,sans-serif;fill:var(--mut)}
 </style>
-<section class="band"><div class="wrap">
+<section class="band res"><div class="wrap">
   <div class="chead">
     <div><h2 id="ctitle">Net worth against money put in</h2><p class="note" style="margin:6px 0 0;font-size:14px">Hover to read any day. Click a dot to open that transaction.</p></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px">
@@ -104,7 +104,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 .linkbtn{border:0;background:none;padding:0;min-height:0;color:var(--slate);text-decoration:underline;cursor:pointer;font-size:inherit}
 #srcNote{font-size:14px;background:var(--panel);padding:10px 14px;margin-top:10px;display:none}
 </style>
-<section class="band rule"><div class="wrap two">
+<section class="band rule res"><div class="wrap two">
   <div>
     <h2>Where the profit came from</h2>
     <p class="note" style="font-size:14px;margin:6px 0 10px">Click a source to see what's behind it.</p>
@@ -125,7 +125,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 .pos div{font-size:14px}.pos b{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:4px}
 .hl{display:flex;flex-wrap:wrap;gap:6px 22px;margin:4px 0 16px;font-size:15px}
 </style>
-<section class="band rule" id="defi"><div class="wrap">
+<section class="band rule res" id="defi"><div class="wrap">
   <h2>DeFi, protocol by protocol</h2>
   <p class="note" style="font-size:14px;margin:6px 0 4px">Live positions. P&amp;L = worth now + taken out − put in, then split into yield (extra tokens earned) and price moves while deposited. Click a row for positions and transactions.</p>
   <div class="hl" id="defiHl"></div>
@@ -146,7 +146,7 @@ td{border-bottom:1px solid var(--line);padding:9px 6px;vertical-align:top}
 .tag i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .mv{font-variant-numeric:tabular-nums}.mv .o{color:var(--mut)}
 </style>
-<section class="band rule" id="hist"><div class="wrap">
+<section class="band rule res" id="hist"><div class="wrap">
   <h2>Every transaction</h2>
   <div class="tools">
     <input type="search" id="q" placeholder="Search token, protocol or tx hash" aria-label="Search transactions">
@@ -165,7 +165,7 @@ td{border-bottom:1px solid var(--line);padding:9px 6px;vertical-align:top}
   <button id="more" hidden style="margin-top:12px">Show more</button>
 </div></section>
 
-<section class="band rule"><div class="wrap">
+<section class="band rule res"><div class="wrap">
   <h2>In your wallet now</h2>
   <div class="scroll" style="margin-top:14px"><table id="hold"><thead><tr><th style="padding:8px 6px">Token</th><th class="num" style="padding:8px 6px">Amount</th><th class="num" style="padding:8px 6px">Price</th><th class="num" style="padding:8px 6px">Value</th><th class="num" style="padding:8px 6px">Cost basis</th><th class="num" style="padding:8px 6px">Unrealized</th></tr></thead><tbody></tbody></table></div>
 </div></section>
@@ -247,7 +247,7 @@ async function db(path,params={}){
   if(!r.ok)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));
   return j;
 }
-async function probe(u){try{const r=await fetch(u,{headers:S.pass?{'x-app-key':S.pass}:{}});if(r.status===401)return true;return r.ok&&/json/.test(r.headers.get('content-type')||'')}catch(e){return false}}
+async function probe(u){try{const r=await fetch(u,{headers:S.pass?{'x-app-key':S.pass}:{}});if(r.status===401){S.needPass=true;return true}return r.ok&&/json/.test(r.headers.get('content-type')||'')}catch(e){return false}}
 async function detectSource(){
   if(S.source)return;
   S.source=await probe('/api/zerion?path=chains/')?'zerion':await probe(API+'?path=chain/list')?'debank':'rabby';
@@ -318,7 +318,7 @@ function applyTxPrices(){for(const [k,d,p] of S.txPx||[]){const m=S.meta[k];if(!
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 
 async function load(addr){
-  const id=lc(addr);S.addr=id;S.over=store.get('pnl-over-'+id,{});S.meta={};S.events=[];S.prices={};reqDone=0;
+  const id=lc(addr);S.addr=id;if(!S.sample){document.body.classList.add('empty');S.res=null}S.over=store.get('pnl-over-'+id,{});S.meta={};S.events=[];S.prices={};reqDone=0;
   try{
     if(!S.sample)await detectSource();
     S.txPx=[];S.rcptCand=new Set();S.zNext=null;
@@ -349,11 +349,10 @@ async function load(addr){
     await readHistory(+$('#depth').value);
     await finishLoad();
   }catch(err){
-    prog(null);
-    if(err.auth){$('#passRow').style.display='flex';status('This site is password-protected. Enter the app password to continue.',true);return}
+    prog(null);document.body.classList.add('empty');
+    if(err.auth){$('#passRow').style.display='flex';$('#pass').focus();status(S.pass?'That password didn\'t work. Try again.':'This site is password-protected. Enter the site password, then click Unlock.',true);return}
     const off=err instanceof TypeError;
-    status(off?'This copy can\'t reach outside data (pages hosted inside Claude block it). Open the published site for live data. Showing the sample wallet.':`Couldn't load that wallet: ${esc(err.message)}. Showing the sample wallet.`,true);
-    S.sample=true;await load(MOCK.addr);status($('#status').innerHTML,true);
+    status(off?'Couldn\'t reach the data service. Check your connection and try again.':`Couldn't load that wallet: ${esc(err.message)}.`,true);
   }
 }
 function takePage(j,chain){const L=j?.history_list||[];Object.assign(S.projDict,j?.project_dict||{});
@@ -400,7 +399,7 @@ async function loadPrices(){
 async function finishLoad(){
   if(S.source==='zerion'&&!S.sample)markReceipts();
   normalize();
-  if(!S.events.length&&!S.total){prog(null);status('No activity found for this address.',true);return}
+  if(!S.events.length&&!S.total){prog(null);document.body.classList.add('empty');status('No activity or balances found for this address.',true);return}
   await loadPrices();applyTxPrices();buildFill();prog(null);
   if(!S.sample)store.set('pnl-last',S.addr);
   S.src=null;S.proj=null;S.shown=60;render();
@@ -578,6 +577,7 @@ function series(R){
 
 /* ---------- render ---------- */
 function render(){
+  document.body.classList.remove('empty');
   S.res=run();const R=S.res,first=R.events[0];
   const pct=R.inflow>0?R.total/R.inflow*100:0;
   $('#headline').textContent=(R.total>=0?`You're up ${usd(R.total)}`:`You're down ${usd(-R.total)}`)+(R.inflow>0?` (${pct>=0?'+':''}${pct.toFixed(1)}%)`:'');
@@ -803,8 +803,8 @@ const go=a=>{S.sample=a===MOCK.addr;$('#passRow').style.display='none';load(a)};
 $('#f').addEventListener('submit',ev=>{ev.preventDefault();const a=$('#addr').value.trim();if(!/^0x[0-9a-fA-F]{40}$/.test(a)){status('That doesn’t look like a wallet address. It should start with 0x and have 42 characters.',true);return}go(a)});
 $('#connect').onclick=async()=>{if(!window.ethereum){status('No browser wallet found. Install MetaMask, Rabby or Coinbase Wallet, or paste your address instead.',true);return}
   try{const a=await window.ethereum.request({method:'eth_requestAccounts'});if(a&&a[0]){$('#addr').value=a[0];go(a[0])}}catch(err){status('The wallet connection was declined.',true)}};
-$('#demoBtn').onclick=()=>{$('#addr').value='';go(MOCK.addr)};
-$('#passGo').onclick=()=>{S.pass=$('#pass').value;store.set('pnl-pass',S.pass);const a=$('#addr').value.trim();if(a)go(a)};
+const unlock=()=>{S.pass=$('#pass').value;store.set('pnl-pass',S.pass);$('#passRow').style.display='none';const a=$('#addr').value.trim();if(/^0x[0-9a-fA-F]{40}$/.test(a))go(a);else status('Unlocked. Paste a wallet address and click Analyze.')};
+$('#passGo').onclick=unlock;$('#pass').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();unlock()}});
 $('#status').addEventListener('click',async ev=>{if(ev.target.id==='moreHist'){ev.target.disabled=true;await readHistory(+$('#depth').value);await finishLoad()}});
 $('#view').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.view=b.dataset.v;$$('#view button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()};
 $('#range').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.range=b.dataset.r;$$('#range button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()};
@@ -830,7 +830,9 @@ $('#scrim').onclick=closeDrawer;
 
 const last=store.get('pnl-last','');if(last)$('#addr').value=last;
 const qa=(location.hash.match(/^#(0x[0-9a-fA-F]{40})$/)||[])[1];
-if(qa){$('#addr').value=qa;go(qa)}else go(MOCK.addr);
+if(location.hash==='#sample')go(MOCK.addr);
+else if(qa){$('#addr').value=qa;go(qa)}
+else{S.sample=false;detectSource().then(()=>{if(S.needPass&&!S.pass){$('#passRow').style.display='flex';status('This site is password-protected. Enter the site password, then click Unlock.')}else $('#addr').focus()})}
 }
 </script>
 </body></html>
