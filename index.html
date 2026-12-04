@@ -378,7 +378,7 @@ async function readHistoryDirect(pages){
     const pages_=async(sub,base,max)=>{let params={...base},out=[];for(let k=0;k<max;k++){let j;try{j=await chRaw(c,sub,params)}catch(e){break}out.push(...(j?.items||[]));status(`Reading <b>${esc(n)}</b> history… <b>${S.raw.length+out.length+map.size}</b> records`);if(!j?.next_page_params)break;params={...base};for(const [kk,v] of Object.entries(j.next_page_params))if(v!=null)params[kk]=String(v)}return out};
     const txs=await pages_('/transactions',{},per),tts=await pages_('/token-transfers',{type:'ERC-20'},per),its=await pages_('/internal-transactions',{},Math.ceil(per/2));
     for(const t of txs){const h=get(t.hash,Math.floor(Date.parse(t.timestamp)/1000)),from=hh2(t.from),to=hh2(t.to);
-      h.tx.name=t.method||(t.decoded_input?.method_call||'').split('(')[0]||'';h.tx.from_addr=from;const ok=!t.status||t.status==='ok';h.tx.status=ok?1:0;
+      h.tx.name=t.method||(t.decoded_input?.method_call||'').split('(')[0]||'';h.tx.from_addr=from;h.tx.to_name=t.to?.name||'';const ok=!t.status||t.status==='ok';h.tx.status=ok?1:0;
       if(t.to?.name&&t.to?.is_contract)S.addrName[c+':'+to]=t.to.name;
       if(from===me)h.tx.eth_gas_fee=Number(t.fee?.value||0)/1e18;
       const v=Number(t.value||0)/1e18;if(ok&&v>0){if(from===me&&to!==me)h.sends.push({amount:v,token_id:'native',to_addr:to});else if(to===me&&from!==me)h.receives.push({amount:v,token_id:'native',from_addr:from})}}
@@ -538,7 +538,7 @@ function normalize(){
     for(const s of h.sends||[]){const k=h.chain+':'+s.token_id;if(!S.meta[k])addMeta(h.chain,s.token_id,{symbol:'?'});if(s.amount>0)moves.push({k,q:-s.amount,a:lc(s.to_addr)})}
     for(const r of h.receives||[]){const k=h.chain+':'+r.token_id;if(!S.meta[k])addMeta(h.chain,r.token_id,{symbol:'?'});if(r.amount>0)moves.push({k,q:r.amount,a:lc(r.from_addr)})}
     const ok=tx.status==null||tx.status===1||tx.status===true;
-    ev.push({id,hash:h.id,chain:h.chain,ts:h.time_at,name:lc(tx.name||h.cate_id||''),rawName:tx.name||h.cate_id||'',mine,ok,gasQ:mine?(+tx.eth_gas_fee||0):0,gasUsd:mine?(+tx.usd_gas_fee||0):0,nk,proj:h.project_id||'',scam:!!h.is_scam,cate:h.cate_id,
+    ev.push({toName:tx.to_name||'',id,hash:h.id,chain:h.chain,ts:h.time_at,name:lc(tx.name||h.cate_id||''),rawName:tx.name||h.cate_id||'',mine,ok,gasQ:mine?(+tx.eth_gas_fee||0):0,gasUsd:mine?(+tx.usd_gas_fee||0):0,nk,proj:h.project_id||'',scam:!!h.is_scam,cate:h.cate_id,
       moves:ok?moves:[]});
   }
   ev.sort((a,b)=>a.ts-b.ts);
@@ -556,33 +556,37 @@ function normalize(){
   $('#fchain').innerHTML='<option value="all">All chains</option>'+cs.map(c=>`<option value="${esc(c)}">${esc(cname(c))}</option>`).join('');
   $('#chainsSeen').textContent=S.chainVals.length?`Worth by chain: ${S.chainVals.slice(0,8).map(c=>`${c.name} ${usd(c.usd_value)}`).join(' · ')}`:'';
 }
+const BRIDGE_NAME=/spokepool|bridge|gateway|gaszip|gas\.zip|relay|stargate|across|socket|lifi|orbiter|messenger|portal|inbox|hyperlane|wormhole|layerzero|rhino|owlto|meson/i;
 const ZERO=/^0x0{40}$/,MAJOR=/^(w?eth|usdc(\.e)?|usdt|dai|w?btc|wbtc|usde|frax|lusd|bnb|pol|matic|avax|cro)$/i;
 function detectContracts(ev,me){
   const held=new Set(S.tokens.map(t=>t.chain+':'+t.id));
   // receipt tokens: minted to you from the zero address in a deposit, and not something you hold as a normal token now
   for(const e of ev){if(!e.mine)continue;const outs=e.moves.filter(m=>m.q<0),ins=e.moves.filter(m=>m.q>0);
-    if(outs.length&&ins.length)for(const m of ins){const mt=S.meta[m.k];if(ZERO.test(m.a||'')&&!mt.native&&!held.has(m.k)&&!MAJOR.test(mt.sym||''))mt.rcpt=true}}
+    if(outs.length&&ins.length)for(const m of ins){const mt=S.meta[m.k];if(ZERO.test(m.a||'')&&!mt.native&&!held.has(m.k)&&!MAJOR.test(mt.sym||'')&&!isLST(m.k))mt.rcpt=true}}
+  // loan tokens (variableDebt…, debt…): mark them so borrows and repayments are recognised
+  for(const m of Object.values(S.meta))if(/debt/i.test(m.sym||'')){m.debt=true;m.rcpt=true}
   // positions identified by their receipt token: any transaction that moves z0ZK / aUSDC / an LP token belongs to that position,
   // whichever router or contract it went through
   const rOwner=new Map(),addrPid=new Map();
   for(const e of ev){if(!e.proj)continue;for(const m of e.moves)if(S.meta[m.k].rcpt&&!rOwner.has(m.k))rOwner.set(m.k,e.proj)}
-  for(const e of ev){if(!e.mine)continue;const rc=e.moves.find(m=>S.meta[m.k].rcpt);if(!rc)continue;
+  for(const e of ev){if(e.mine&&!e.proj&&BRIDGE_NAME.test(e.toName||'')){e.bridgeName=e.toName;continue}}
+  for(const e of ev){if(!e.mine||e.bridgeName)continue;const rc=e.moves.find(m=>S.meta[m.k].rcpt);if(!rc)continue;
     let pid=e.proj||rOwner.get(rc.k);
-    if(!pid){pid='r:'+rc.k;rOwner.set(rc.k,pid);const cn=e.moves.map(m=>S.addrName?.[e.chain+':'+m.a]).find(Boolean);if(!S.projDict[pid])S.projDict[pid]={id:pid,name:cn?`${cn} (${sym(rc.k)})`:`${sym(rc.k)} position`,why:'receipt',hint:sym(rc.k)}}
+    if(!pid){pid='r:'+rc.k;rOwner.set(rc.k,pid);const cn=(e.toName&&!/proxy|router|multicall/i.test(e.toName)?e.toName:'')||e.moves.map(m=>S.addrName?.[e.chain+':'+m.a]).find(n=>n&&!/proxy|router|multicall/i.test(n));if(!S.projDict[pid])S.projDict[pid]={id:pid,name:cn?`${cn} (${sym(rc.k)})`:`${sym(rc.k)} position`,why:'receipt',hint:sym(rc.k)}}
     if(!e.proj)e.proj=pid;
     for(const m of e.moves)if(m.a&&!ZERO.test(m.a)&&m.a!==me&&!S.meta[m.k].rcpt)addrPid.set(e.chain+':'+m.a,pid)}
   // loans and repayments sent to / pulled from the same contracts join the same position
-  for(const e of ev){if(e.proj||!e.mine)continue;for(const m of e.moves){const pid=m.a&&addrPid.get(e.chain+':'+m.a);if(pid){e.proj=pid;break}}}
+  for(const e of ev){if(e.proj||!e.mine||e.bridgeName)continue;for(const m of e.moves){const pid=m.a&&addrPid.get(e.chain+':'+m.a);if(pid){e.proj=pid;break}}}
   // protocol contracts: where you deposit (getting a receipt), or that you send funds to and later pull funds back from yourself
   const PA=new Map(),sentTo=new Set(),pulled=new Set();
-  for(const e of ev){if(!e.mine||e.proj)continue;const outs=e.moves.filter(m=>m.q<0&&m.a),ins=e.moves.filter(m=>m.q>0&&m.a);
+  for(const e of ev){if(!e.mine||e.proj||e.bridgeName)continue;const outs=e.moves.filter(m=>m.q<0&&m.a),ins=e.moves.filter(m=>m.q>0&&m.a);
     const rc=e.moves.find(m=>S.meta[m.k].rcpt);
     if(rc||RX.dep.test(e.name)&&!/mint/.test(e.name)||RX.wd.test(e.name))for(const m of [...outs,...ins]){if(ZERO.test(m.a)||m.a===me)continue;const k=e.chain+':'+m.a;if(!PA.has(k)||rc)PA.set(k,rc?sym(rc.k):(PA.get(k)||''))}
     if(outs.length&&!ins.length)outs.forEach(m=>sentTo.add(e.chain+':'+m.a));
     if(ins.length&&!outs.length)ins.forEach(m=>pulled.add(e.chain+':'+m.a))}
   for(const k of sentTo)if(pulled.has(k)&&!PA.has(k))PA.set(k,'');
-  for(const e of ev){if(e.proj||!e.mine)continue;
-    for(const m of e.moves){if(!m.a)continue;const k=e.chain+':'+m.a;if(!PA.has(k))continue;const pid='c:'+k;e.proj=pid;
+  for(const e of ev){if(e.proj||!e.mine||e.bridgeName)continue;
+    for(const m of e.moves){if(!m.a||ZERO.test(m.a))continue;const k=e.chain+':'+m.a;if(!PA.has(k))continue;const pid='c:'+k;e.proj=pid;
       if(!S.projDict[pid]){const hint=PA.get(k),nm=S.addrName?.[k];S.projDict[pid]={id:pid,name:nm||(hint?`${hint} market`:`Contract ${m.a.slice(0,6)}…${m.a.slice(-4)}`),why:hint?'receipt':'roundtrip',hint}}break}}
 }
 function wmoves(e){return e.moves.filter(m=>!S.meta[m.k].rcpt)}
@@ -592,7 +596,9 @@ function classify(e,posSet){
   const w=wmoves(e),ins=w.filter(m=>m.q>0),outs=w.filter(m=>m.q<0),n=e.name,proj=e.proj,nm=n+' '+lc(proj)+' '+lc(pname(proj)),app=pname(proj),pr=proj?S.projDict[proj]:null;
   const how=pr?.why==='receipt'?` (it issued you a receipt token, ${esc(pr.hint||'')})`:pr?.why==='roundtrip'?' (you sent funds there and later pulled them back yourself)':'';
   if(!ins.length&&!outs.length)return e.moves.length&&proj?W(RX.wd.test(n)?'withdraw':'deposit',`Only receipt tokens moved in ${app}.`):W('fee','No tokens moved: only gas was paid (an approval or a contract call).');
-  if(RX.bridge.test(nm)&&!(ins.length&&outs.length))return W('bridge',`Bridge transaction${app?' via '+app:''}: tokens moving between chains.`);
+  if((RX.bridge.test(nm)||e.bridgeName)&&!(ins.length&&outs.length))return W('bridge',`Bridge transaction${app||e.bridgeName?' via '+(app||e.bridgeName):''}: tokens moving between chains.`);
+  if(e.moves.some(m=>S.meta[m.k].debt&&m.q>0)&&ins.length)return W('borrow',`Borrowed ${ins.map(m=>sym(m.k)).join(', ')}: a loan token was issued to you.`);
+  if(e.moves.some(m=>S.meta[m.k].debt&&m.q<0)&&outs.length)return W('repay',`Repaid a loan: the loan token was returned.`);
   if(proj){
     if(RX.borrow.test(n)&&ins.length)return W('borrow',`Borrowed from ${app}.`);
     if(RX.repay.test(n)&&outs.length)return W('repay',`Repaid a loan on ${app}.`);
@@ -695,6 +701,8 @@ function run(){
     r.valIn=ins.reduce((s,m)=>s+fmv(m.k,m.q),0);r.valOut=outs.reduce((s,m)=>s+fmv(m.k,m.q),0);
     const P=e.proj&&['deposit','withdraw','yield','borrow','repay'].includes(type)?proto(R,e.proj,e.chain):null;if(P)P.events.push(r);
     const lot=(m,unit,src,free=false)=>(R.lots[m.k]||(R.lots[m.k]=[])).push({q:m.q,unit,src,free,r});
+    let dustOut=[];if(type==='swap'&&outs.length>1&&ins.length===1){const so=outs.slice().sort((a,b)=>fmv(b.k,b.q)-fmv(a.k,a.q));const rest=so.slice(1).reduce((a,m)=>a+fmv(m.k,m.q),0);if(rest<.02*fmv(so[0].k,so[0].q)+0.5&&isWrap(so[0],ins[0])){dustOut=so.slice(1);outs.length=0;outs.push(so[0])}}
+    dustOut.forEach(m=>{const v=fmv(m.k,m.q);consume(R,r,m.k,-m.q,0,'gas');R.b.fees-=v;r.src.fees=(r.src.fees||0)-v});
     if(type==='swap'&&outs.length===1&&ins.length===1&&isWrap(outs[0],ins[0])){
       // Wrapping / depositing into a receipt token (ETH→weETH, ZK→vZK, USDC→aUSDC): carry the cost basis over, no gain or loss.
       r.wrap=true;const o=outs[0],i=ins[0],oq=-o.q;
@@ -844,7 +852,7 @@ function render(){
   S.res=run();const R=S.res,first=R.events[0];
   const pct=R.inflow>0?R.total/R.inflow*100:0;
   $('#headline').textContent=(R.total>=0?`You're up ${usd(R.total)}`:`You're down ${usd(-R.total)}`)+(R.inflow>0?` (${pct>=0?'+':''}${pct.toFixed(1)}%)`:'');
-  $('#subline').textContent=`Worth ${usd(R.value)} now against ${usd(R.contrib)} put in, across ${S.chainVals.length||new Set(R.events.map(r=>r.e.chain)).size} chains${first?` since ${fdate(first.e.ts)}`:''}${S.truncated?' (older history not read)':''}. ${S.method.toUpperCase()} cost basis; airdrops counted ${S.airMode==='free'?'as free':'at their price on arrival'}.`;
+  $('#subline').textContent=`Worth ${usd(R.value)} now against ${usd(R.contrib)} put in, across ${S.chainVals.length||new Set(R.events.map(r=>r.e.chain)).size} chains${first?` since ${fdate(first.e.ts)}`:''}${S.truncated?' (older history not read)':''}${S.direct&&!S.sample?' · read directly from blockchain explorers, so DeFi deposits and withdrawals are matched by best guess (estimate)':''}. ${S.method.toUpperCase()} cost basis; airdrops counted ${S.airMode==='free'?'as free':'at their price on arrival'}.`;
   const tradeP=R.b.trading+R.b.appreciation,fees=-R.b.fees;
   const K=[['Total profit / loss',usd(R.total,1),cls(R.total),R.inflow>0?`${pct>=0?'+':''}${pct.toFixed(1)}% on money put in`:''],['Net worth now',usd(R.value),'',`wallet ${usd(R.walletVal)} · DeFi ${usd(R.defi.net)}`],['Money put in',usd(R.contrib),'','sent in minus sent out'],['Trades & prices',usd(tradeP,1),cls(tradeP),'wallet tokens'],['DeFi',usd(R.b.yield+R.b.defiprice,1),cls(R.b.yield+R.b.defiprice),S.defiView==='net'?'yield + price change':`yield ${usd(R.b.yield,1)} · price ${usd(R.b.defiprice,1)}`],['Fees paid',usd(fees),'dn',`gas ${usd(R.gas)} · bridges ${usd(Math.max(0,R.bridge))}`]];
   $('#kpis').innerHTML=K.map(([l,v,c,s])=>`<div class="k"><span>${l}</span><b class="${c}">${v}</b><small>${esc(s)}</small></div>`).join('');
