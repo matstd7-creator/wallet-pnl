@@ -250,7 +250,7 @@ async function db(path,params={}){
   if(!r.ok)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));
   return j;
 }
-async function probe(u){try{const r=await fetch(u,{headers:S.pass?{'x-app-key':S.pass}:{}});if(r.status===401){S.needPass=true;return true}return r.ok&&/json/.test(r.headers.get('content-type')||'')}catch(e){return false}}
+async function probe(u){try{const r=await fetch(u,{headers:S.pass?{'x-app-key':S.pass}:{}});if(r.status===401){S.needPass=true;return true}if(r.status===429)return true;return r.ok&&/json/.test(r.headers.get('content-type')||'')}catch(e){return false}}
 async function detectSource(){
   if(S.source)return;
   S.source=await probe('/api/zerion?path=chains/')?'zerion':await probe(API+'?path=chain/list')?'debank':'rabby';
